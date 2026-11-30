@@ -457,6 +457,28 @@ html.has-bg #gate{background:linear-gradient(rgba(8,3,1,var(--app-dim,0)),rgba(8
 .bg-sl span{display:flex;justify-content:space-between}
 .bg-sl input{width:100%;accent-color:#ff7a2f;min-height:32px}
 @media print{#app-bg,#app-bg-dim{display:none}html.has-bg,html.has-bg body{background:#fff!important}}
+
+.prep-card{margin:12px 0;padding:14px;border-radius:22px;background:var(--glass,rgba(255,255,255,.06));border:1px solid var(--edge,rgba(255,255,255,.12));backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);color:var(--ink,#f3e9e0)}
+.prep-card.ok{border-color:rgba(80,200,120,.55)}
+.prep-h{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:16px}
+.prep-badge{font-size:12px;font-weight:700;padding:5px 11px;border-radius:999px;white-space:nowrap}
+.prep-badge.no{background:rgba(255,80,60,.18);color:#ff9a88}.prep-badge.ok{background:rgba(70,200,120,.2);color:#7fe3a4}
+.prep-sub{font-size:12px;color:#a58f80;margin:6px 0 10px;line-height:1.6}
+.prep-steps{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px}
+.prep-steps span{font-size:12px;padding:5px 10px;border-radius:999px;background:rgba(255,255,255,.07);color:#c9b8a8}
+.prep-steps span.d{background:rgba(70,200,120,.2);color:#7fe3a4}
+.prep-det summary{min-height:44px;display:flex;align-items:center;cursor:pointer;font-weight:600;font-size:14px}
+.prep-g{margin:12px 0 4px;font-size:13px;font-weight:700;color:#ffb27a}
+.prep-it{display:flex;gap:10px;align-items:flex-start;min-height:44px;padding:8px 2px;font-size:14px;line-height:1.5;border-bottom:1px solid rgba(255,255,255,.06);cursor:pointer}
+.prep-it input{width:22px;height:22px;flex:none;margin-top:1px;accent-color:#ff7a2f}
+.prep-it.sent{border:1px solid rgba(255,138,61,.4);border-radius:14px;padding:10px;margin-top:8px}
+.prep-ph{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0}
+.prep-th{position:relative;width:76px;height:76px}.prep-th img{width:100%;height:100%;object-fit:cover;border-radius:12px;filter:none!important}
+.prep-th button{position:absolute;top:-6px;right:-6px;width:26px;height:26px;border-radius:50%;border:0;background:#e8540c;color:#fff;font-size:12px}
+.prep-add{width:76px;height:76px;border-radius:12px;border:2px dashed rgba(255,255,255,.25);display:flex;align-items:center;justify-content:center;text-align:center;font-size:12px;cursor:pointer;color:#e8d9cc}
+.prep-act{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:6px}
+.prep-act button,.prep-rst{min-height:44px;padding:0 14px;border-radius:999px;border:1px solid rgba(255,255,255,.16);background:rgba(255,255,255,.08);color:#f3e9e0;font:600 13px inherit;font-family:inherit;cursor:pointer}
+.prep-rst{margin-top:10px;opacity:.8}
 </style>
 </head>
 <body>
@@ -1994,6 +2016,58 @@ function openSettings(){
 })();
 
 
+
+// ===== PREP: เตรียมก่อนเดินทาง (อุปกรณ์ + ถ่ายรูป + ส่งรายงานลงกลุ่ม) =====
+const PREP_ITEMS=[
+ {g:'📱 อุปกรณ์ดิจิทัล',l:['มือถือ/ไอแพดชาร์จเต็ม + สายชาร์จ','พาวเวอร์แบงก์ (ชาร์จเต็ม)','เปิดแอปใบตรวจสาขา เข้าสู่ระบบด้วย PIN ได้แล้ว (ลองตอนมีเน็ต)','พื้นที่เก็บรูปในเครื่องเพียงพอ / ปิดโหมดประหยัดพลังงาน']},
+ {g:'🧰 อุปกรณ์ตรวจหน้างาน',l:['เทอร์โมมิเตอร์ (วัดอุณหภูมิตู้เย็น/ตู้แช่/นม)','เครื่องชั่งดิจิทัล + ถ้วยตวง/เจ็ก','ไฟฉาย (ส่องใต้เคาน์เตอร์/ตู้/ท่อ)','ถุงมือ ผ้าเช็ด และสเปรย์แอลกอฮอล์','ปากกา + คลิปบอร์ด + กระดาษสำรอง']},
+ {g:'📄 เอกสารที่ต้องพก',l:['สัญญาแฟรนไชส์ของสาขา (ไฟล์ในเครื่อง/ฉบับพิมพ์)','สูตรและเมนูมาตรฐานชาวคาเฟ่ ฉบับล่าสุด','ผลตรวจรอบที่แล้ว (ดูข้อที่ต้องติดตาม)','บัตร/ชุดยูนิฟอร์มทีมเทรน']},
+ {g:'🚗 การเดินทาง',l:['แจ้งผู้จัดการสาขาปลายทางแล้ว (วัน เวลา ผู้ตรวจ)','เช็กเส้นทาง/ที่จอดรถ/ค่าเดินทาง เรียบร้อย']}];
+const PREP_N=PREP_ITEMS.reduce((a,g)=>a+g.l.length,0);
+function prepGet(){const p=lsGet('cc_prep','null');return p&&p.c?p:{c:{},sent:null,by:'',n:0}}
+function prepSet(p){try{localStorage.setItem('cc_prep',JSON.stringify(p))}catch(e){}}
+let PREP_PH=[];
+async function prepLoadPh(){const d=await idbGet('prep_ph');PREP_PH=Array.isArray(d)?d:[];renderPrep()}
+function prepStatus(){const p=prepGet();const done=Object.keys(p.c).filter(k=>p.c[k]).length;
+  return {done,items:done>=PREP_N,photo:PREP_PH.length>0,sent:!!p.sent,ready:done>=PREP_N&&PREP_PH.length>0&&!!p.sent,p}}
+function prepReport(){
+  const p=prepGet();const v=id=>{const e=document.getElementById(id);return e&&e.value?e.value:'-'};
+  let i=0;const lines=['🧳 รายงานเตรียมตัวก่อนเดินทางตรวจสาขา',
+   'สาขา: '+v('f-branch')+' ('+v('f-code')+')','วันที่ตรวจ: '+v('f-date'),'ผู้ตรวจ: '+v('f-auditor'),'ผู้จัดการสาขา: '+v('f-manager'),
+   'ผู้ส่งรายงาน: '+(AUTH.user?AUTH.user.name:'-'),'เวลา: '+new Date().toLocaleString('th-TH'),'','อุปกรณ์/เอกสารที่เตรียม ('+Object.keys(p.c).filter(k=>p.c[k]).length+'/'+PREP_N+'):'];
+  PREP_ITEMS.forEach(g=>g.l.forEach(t=>{lines.push((p.c[i]?'✅ ':'⬜ ')+t);i++}));
+  lines.push('','รูปอุปกรณ์: แนบ '+PREP_PH.length+' รูป (ส่งในกลุ่มพร้อมข้อความนี้)','สถานะ: พร้อมเดินทาง ✅');return lines.join('\n')}
+function renderPrep(){
+  let c=document.getElementById('prep-card');
+  if(!c){c=document.createElement('div');c.id='prep-card';const sc=document.getElementById('sec-container');sc.parentNode.insertBefore(c,sc)}
+  const st=prepStatus(),p=st.p;let i=0;
+  c.className='prep-card'+(st.ready?' ok':'');
+  c.innerHTML='<div class="prep-h"><b>🧳 เตรียมก่อนเดินทาง</b><span class="prep-badge '+(st.ready?'ok':'no')+'">'+(st.ready?'✅ พร้อมเดินทาง':'⛔ ยังไม่พร้อม')+'</span></div>'+
+   '<div class="prep-sub">ต้องครบ 3 อย่างก่อนออกเดินทาง: ① เตรียมอุปกรณ์ครบ ② ถ่ายรูปอุปกรณ์ ③ ส่งรายงานลงกลุ่ม</div>'+
+   '<div class="prep-steps"><span class="'+(st.items?'d':'')+'">① อุปกรณ์ '+st.done+'/'+PREP_N+'</span><span class="'+(st.photo?'d':'')+'">② รูป '+PREP_PH.length+'</span><span class="'+(st.sent?'d':'')+'">③ ส่งกลุ่ม</span></div>'+
+   '<details class="prep-det"'+(st.ready?'':' open')+'><summary>รายการที่ต้องเตรียม</summary>'+
+   PREP_ITEMS.map(g=>'<div class="prep-g">'+g.g+'</div>'+g.l.map(t=>{const k=i++;return '<label class="prep-it"><input type="checkbox" data-pk="'+k+'"'+(p.c[k]?' checked':'')+'><span>'+escH(t)+'</span></label>'}).join('')).join('')+
+   '<div class="prep-g">📸 ถ่ายรูปอุปกรณ์ทั้งหมด (วางรวมกันแล้วถ่าย)</div><div class="prep-ph">'+PREP_PH.map((x,k)=>'<div class="prep-th"><img src="'+x+'" alt="รูปอุปกรณ์"><button type="button" data-pd="'+k+'" aria-label="ลบรูป">✕</button></div>').join('')+
+   '<label class="prep-add">＋ ถ่าย/เลือกรูป<input type="file" id="prep-file" accept="image/*" capture="environment" multiple hidden></label></div>'+
+   '<div class="prep-g">💬 ส่งรายงานลงกลุ่ม</div><div class="prep-act"><button type="button" id="prep-copy">📋 คัดลอกข้อความรายงาน</button><button type="button" id="prep-share">↗ แชร์</button></div>'+
+   '<label class="prep-it sent"><input type="checkbox" id="prep-sent"'+(p.sent?' checked':'')+'><span>ส่งรายงาน + รูปลงกลุ่มแล้ว'+(p.sent?' <small>('+new Date(p.sent).toLocaleString('th-TH')+(p.by?' · '+escH(p.by):'')+')</small>':'')+'</span></label>'+
+   '<button type="button" id="prep-rst" class="prep-rst">↺ เริ่มรอบเตรียมใหม่</button></details>';
+  c.querySelectorAll('[data-pk]').forEach(e=>e.onchange=()=>{if(!AUTH.user)return;const q=prepGet();q.c[e.dataset.pk]=e.checked?1:0;prepSet(q);renderPrep()});
+  c.querySelectorAll('[data-pd]').forEach(b=>b.onclick=async()=>{PREP_PH.splice(+b.dataset.pd,1);await idbSet('prep_ph',PREP_PH);renderPrep()});
+  const f=c.querySelector('#prep-file');if(f)f.onchange=async()=>{const fs=[...f.files];showToast('กำลังบันทึกรูป…');
+    for(const x of fs){if(PREP_PH.length>=6){showToast('แนบได้สูงสุด 6 รูป');break}const d=await compressImg(x);if(d)PREP_PH.push(d)}
+    await idbSet('prep_ph',PREP_PH);renderPrep()};
+  const snd=c.querySelector('#prep-sent');snd.onchange=()=>{const q=prepGet();
+    if(snd.checked){const s2=prepStatus();if(!s2.items||!s2.photo){snd.checked=false;showToast('ต้องเตรียมอุปกรณ์ครบและมีรูปก่อนส่งรายงาน');return}
+      q.sent=new Date().toISOString();q.by=AUTH.user?AUTH.user.name:''}else{q.sent=null;q.by=''}prepSet(q);renderPrep()};
+  c.querySelector('#prep-copy').onclick=async()=>{const t=prepReport();try{await navigator.clipboard.writeText(t);showToast('คัดลอกแล้ว นำไปวางในกลุ่มพร้อมรูป')}catch(e){prompt('คัดลอกข้อความนี้',t)}};
+  c.querySelector('#prep-share').onclick=async()=>{const t=prepReport();
+    try{if(navigator.share){const fl=[];try{PREP_PH.forEach((d,k)=>{const b=atob(d.split(',')[1]),u=new Uint8Array(b.length);for(let j=0;j<b.length;j++)u[j]=b.charCodeAt(j);fl.push(new File([u],'equip'+(k+1)+'.jpg',{type:'image/jpeg'}))})}catch(e){}
+      const data={text:t};if(fl.length&&navigator.canShare&&navigator.canShare({files:fl}))data.files=fl;await navigator.share(data)}else{await navigator.clipboard.writeText(t);showToast('คัดลอกแล้ว')}}catch(e){}};
+  c.querySelector('#prep-rst').onclick=()=>{if(!confirm('เริ่มรอบเตรียมใหม่? (ล้างติ๊ก รูป และสถานะส่งกลุ่ม)'))return;prepClear()}}
+async function prepClear(){prepSet({c:{},sent:null,by:'',n:0});PREP_PH=[];await idbSet('prep_ph',null);renderPrep()}
+renderPrep();prepLoadPh();
+
 // ===== BACKGROUND: พื้นหลังแอป (ตั้งค่าได้ แชร์ทุกเครื่อง) =====
 const BG_PRESETS=[
  {k:'ember',n:'ส้มไฟ',c:'radial-gradient(110% 55% at 85% -8%,rgba(255,110,30,.28),transparent 62%),radial-gradient(90% 50% at -10% 35%,rgba(130,55,12,.4),transparent 60%),linear-gradient(180deg,#1a0b04,#0d0502 70%)'},
@@ -2166,7 +2240,7 @@ async function startAuth(){
     const rem={};SECTIONS.forEach((s,si)=>s.items.forEach((_,ii)=>{if(state[si+'-'+ii].val===null){const n=ownerOf(s.title)||'ยังไม่กำหนด';rem[n]=(rem[n]||0)+1}}));
     const tot=Object.values(rem).reduce((a,b)=>a+b,0);
     if(tot>0){showToast('ยังเหลือ '+Object.entries(rem).map(e=>e[0]+' '+e[1]).join(' · ')+' ข้อ');window.jumpNext();return}
-    _hs()};
+    const ua0=history[0]&&history[0].ua;_hs();if(history[0]&&history[0].ua!==ua0&&prepStatus().ready)prepClear()};
   const _us=updateStats;updateStats=function(){_us();if(!AUTH.user)return;applyPerms();
     if(AUTH.user.role==='member'){let mine=0,done=0;SECTIONS.forEach((s,si)=>{if(!canTick(si))return;s.items.forEach((_,ii)=>{mine++;if(state[si+'-'+ii].val!==null)done++})});
       const t=$g('qtxt'),n=$g('qnext'),f=$g('qfill');
