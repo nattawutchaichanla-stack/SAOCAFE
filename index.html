@@ -4,6 +4,9 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>ใบตรวจสอบสาขา ชาวคาเฟ่</title>
+<meta name="theme-color" content="#001E0E">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
 *{box-sizing:border-box;margin:0;padding:0}
 :root{--r:#D32F2F;--rd:#B71C1C;--rl:#FFEBEE;--dk:#1A1A1A;--g:#4CAF50;--gl:#E8F5E9;--gd:#2E7D32;--gold:#C9A84C}
@@ -112,6 +115,129 @@ body{font-family:'Sarabun',sans-serif;background:#F5F5F5;color:#212121}
 .thumb:hover{border-color:#C9A84C}
 .thumb img{width:100%;height:100%;object-fit:cover;display:block;pointer-events:none}
 .thumb-del{position:absolute;top:1px;right:1px;width:16px;height:16px;background:rgba(0,0,0,.6);border:none;border-radius:3px;color:#fff;font-size:9px;cursor:pointer}
+
+/* ===== UX/UI v2 — List-style rows, CI palette, touch-first ===== */
+:root{--ci-green:#004A22;--ci-dark:#001E0E;--ci-gold:#DFAF7C;--ci-cream:#FDF6EC;--ci-maroon:#A30918;--muted:#F3EFE8;--line:#ECE6DA;--gold:#DFAF7C;--dk:#001E0E}
+html{scroll-behavior:smooth;-webkit-text-size-adjust:100%}
+body{font-family:'Sarabun','Noto Sans Thai',sans-serif;background:var(--ci-cream);-webkit-tap-highlight-color:transparent;overscroll-behavior-y:none;padding-bottom:env(safe-area-inset-bottom)}
+button,label,select,.ptab,.sec-hdr,.thumb,.upload-label{touch-action:manipulation}
+input,textarea,select{font-size:16px}
+:focus-visible{outline:2px solid var(--ci-gold);outline-offset:2px;border-radius:6px}
+.navbar{background:var(--ci-dark);height:56px;padding:0 max(16px,env(safe-area-inset-left));position:relative}
+.navbar::after{content:"";position:absolute;left:0;right:0;bottom:0;height:2px;background:linear-gradient(90deg,var(--ci-green),var(--ci-gold),var(--ci-maroon))}
+.nav-sub{color:#b9a98f}
+.container{padding:12px 12px 24px}
+/* sticky head: tabs + quick progress */
+#sticky-head{position:sticky;top:0;z-index:30;background:linear-gradient(var(--ci-cream) 88%,rgba(253,246,236,0));padding:6px 0 8px;margin:0 -2px 6px}
+#sticky-head .tab-bar{margin-bottom:6px;box-shadow:0 2px 10px rgba(0,30,14,.08);border-color:var(--line)}
+.ptab{padding:11px 6px;font-size:13px;min-height:44px;transition:background .2s,color .2s,transform .1s}
+.ptab:active{transform:scale(.97)}
+.ptab.active{background:var(--ci-green);color:var(--ci-gold)}
+#qbar{display:flex;align-items:center;gap:10px;background:#fff;border:1px solid var(--line);border-radius:12px;padding:8px 10px;box-shadow:0 2px 10px rgba(0,30,14,.06)}
+#qbar .qtrack{flex:1;height:8px;background:var(--muted);border-radius:6px;overflow:hidden}
+#qbar .qfill{height:100%;width:0;background:linear-gradient(90deg,var(--ci-green),var(--ci-gold));border-radius:6px;transition:width .35s}
+#qbar .qtxt{font-size:12px;font-weight:600;color:#444;white-space:nowrap}
+#qbar button{min-height:36px;padding:0 12px;border-radius:8px;border:1px solid var(--ci-green);background:var(--ci-green);color:var(--ci-gold);font:600 12px inherit;font-family:inherit;cursor:pointer;white-space:nowrap}
+#qbar button:active{transform:scale(.96)}
+#qbar button[disabled]{opacity:.4}
+.top-card{background:var(--ci-dark);border:1px solid #0b3b20}
+.top-card h2{color:var(--ci-gold)}
+.info-grid{grid-template-columns:repeat(3,1fr)}
+.info-field{border-color:var(--line);transition:border-color .15s,box-shadow .15s}
+.info-field:focus-within{border-color:var(--ci-green);box-shadow:0 0 0 3px rgba(0,74,34,.12)}
+.info-field label{font-size:11px}
+.info-field input{padding:2px 0;min-height:26px}
+/* list-2 style sections & rows */
+.sec-card{border-color:var(--line);border-radius:14px;margin-bottom:10px;overflow:hidden;box-shadow:0 1px 2px rgba(0,30,14,.04)}
+.sec-hdr{padding:14px 14px;gap:10px;min-height:56px;background:#fff;transition:background .15s}
+.sec-hdr:hover,.sec-hdr:active{background:var(--ci-cream)}
+.sec-dot{width:36px;height:36px;border-radius:8px;opacity:.9;box-shadow:inset 0 0 0 2px rgba(255,255,255,.35)}
+.sec-ttl{font-size:14px;font-weight:700;line-height:1.3}
+.sec-bdg{font-size:12px;padding:3px 10px}
+.sec-body{border-top:1px solid var(--line);background:#fff}
+.chk-row{position:relative;flex-wrap:wrap;align-items:flex-start;padding:14px 14px 12px;border-bottom:1px solid var(--line);border-left:4px solid transparent;transition:background .2s,border-color .2s;scroll-margin-top:150px}
+.chk-row[data-v="P"]{border-left-color:#4CAF50;background:linear-gradient(90deg,rgba(76,175,80,.07),transparent 40%)}
+.chk-row[data-v="F"]{border-left-color:var(--ci-maroon);background:linear-gradient(90deg,rgba(163,9,24,.08),transparent 40%)}
+.chk-row[data-v="NA"]{border-left-color:#bbb;background:linear-gradient(90deg,rgba(0,0,0,.04),transparent 40%)}
+.chk-row.flash{animation:flash 1.2s ease}
+@keyframes flash{0%,60%{box-shadow:inset 0 0 0 3px var(--ci-gold)}100%{box-shadow:inset 0 0 0 3px transparent}}
+.chk-no{width:34px;height:34px;display:flex;align-items:center;justify-content:center;border-radius:8px;background:var(--muted);color:#7a6f5c;font-size:12px;font-weight:700;padding:0}
+.chk-main{flex:1 1 calc(100% - 50px);padding:0 0 0 12px;min-width:0}
+.chk-txt{font-size:15px;line-height:1.5;color:#222;font-weight:500}
+.chk-recipe{font-size:12px;line-height:1.65;background:var(--ci-cream);border-left:3px solid var(--ci-gold);padding:6px 8px;border-radius:6px}
+.chk-btns{flex:1 1 100%;display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:10px}
+.cbtn{width:auto;height:46px;border-radius:10px;font-size:15px;font-weight:700;border:1.5px solid #d9d2c3;color:#8a8170;background:#fff;transition:transform .08s,background .15s,border-color .15s,color .15s}
+.cbtn:active{transform:scale(.95)}
+.cbtn.p-on{background:#E8F5E9;border-color:#4CAF50;color:#1B5E20;box-shadow:0 0 0 3px rgba(76,175,80,.18)}
+.cbtn.f-on{background:#FFEBEE;border-color:var(--ci-maroon);color:var(--ci-maroon);box-shadow:0 0 0 3px rgba(163,9,24,.16)}
+.cbtn.n-on{background:#eee;border-color:#9e9e9e;color:#555;box-shadow:0 0 0 3px rgba(0,0,0,.08)}
+.extra{padding:2px 14px 14px 14px;gap:10px;border-bottom:1px solid var(--line);background:#fffdf9}
+.note-inp{font-size:16px;padding:10px 12px;border-radius:10px;min-height:44px;border-color:#e3dccd;background:#fff}
+.note-inp:focus{border-color:var(--ci-green);box-shadow:0 0 0 3px rgba(0,74,34,.12)}
+.upload-zone{padding:12px;border-radius:10px;border-color:#d8cdb6;background:#fff}
+.upload-label{font-size:14px;min-height:28px;font-weight:600;color:#6b604d}
+.thumbs{gap:10px}
+.thumb{width:min(200px,calc(50% - 5px));height:auto;aspect-ratio:1/1}
+.thumb-del{width:30px;height:30px;font-size:13px;border-radius:50%;top:6px;right:6px;background:rgba(0,0,0,.65)}
+.sum-bar{border-color:var(--line);gap:14px}
+.sum-score-num{color:var(--ci-green)}
+/* action row sticks to the bottom while filling */
+.action-row{position:sticky;bottom:0;z-index:25;background:linear-gradient(rgba(253,246,236,0),var(--ci-cream) 30%);padding:14px 0 calc(10px + env(safe-area-inset-bottom));margin-top:10px}
+.btn-red{background:var(--ci-green);color:var(--ci-gold);min-height:50px;border-radius:12px;font-size:15px;border:1px solid var(--ci-gold);box-shadow:0 4px 14px rgba(0,74,34,.28);transition:transform .08s,background .15s}
+.btn-red:hover{background:#00391a}
+.btn-red:active,.btn-sec:active{transform:scale(.97)}
+.btn-sec{min-height:50px;border-radius:12px;font-size:13px;border-color:#d8cdb6}
+/* toast: always visible, never hidden below the fold */
+.toast{position:fixed;left:50%;bottom:calc(88px + env(safe-area-inset-bottom));transform:translate(-50%,12px);max-width:min(92vw,520px);z-index:100;background:var(--ci-dark);color:#fff;border:1px solid var(--ci-gold);border-radius:12px;padding:12px 18px;font-size:14px;box-shadow:0 8px 24px rgba(0,0,0,.28);transition:opacity .25s,transform .25s}
+.toast.show{opacity:1;transform:translate(-50%,0)}
+/* history: list-2 style rows */
+#hist-search{width:100%;min-height:46px;border:1px solid var(--line);border-radius:12px;padding:0 14px;margin-bottom:10px;background:#fff;font-family:inherit}
+#hist-search:focus{outline:none;border-color:var(--ci-green);box-shadow:0 0 0 3px rgba(0,74,34,.12)}
+#pane-hist>div:first-child{flex-wrap:wrap}
+#pane-hist>div:first-child>*{flex:1 1 calc(50% - 8px)!important;min-height:44px;display:flex!important;align-items:center;justify-content:center;border-radius:10px!important}
+.hist-card{border-color:var(--line);border-radius:14px;padding:14px;box-shadow:0 1px 2px rgba(0,30,14,.04);transition:box-shadow .2s,transform .1s}
+.hist-card:hover{box-shadow:0 6px 18px rgba(0,30,14,.08)}
+.hist-branch{font-size:15px}
+.hist-meta{font-size:12px;line-height:1.5}
+.hist-score{font-size:26px}
+.hbtns{display:flex;gap:8px;margin:10px 0 8px}
+.hbtn{flex:1;min-height:42px;display:inline-flex;align-items:center;justify-content:center;gap:6px;border:1px solid #d8cdb6;background:#fff;border-radius:10px;font:600 13px inherit;font-family:inherit;color:var(--ci-green);cursor:pointer;transition:background .15s,transform .08s}
+.hbtn:hover{background:var(--ci-cream)}
+.hbtn:active{transform:scale(.96)}
+.hbtn.danger{color:var(--ci-maroon);flex:0 0 auto;padding:0 14px}
+.expand-btn{min-height:42px;font-size:12px;border-radius:10px;border-color:var(--line)}
+.det-section{font-size:12px;padding:6px 0}
+.empty{padding:48px 16px}
+/* summary pane */
+#exec-checklist input[type=checkbox]{width:24px!important;height:24px!important;margin-top:0!important}
+#exec-checklist label{min-height:52px;align-items:center!important;transition:background .15s,border-color .15s}
+#exec-checklist label:active{background:#f1ece0!important}
+#exec-checklist input[type=date],#exec-checklist textarea{font-size:16px!important}
+.img-viewer{border-radius:14px}
+.img-viewer-bar button{min-height:40px;padding:0 16px;font-size:13px}
+@media (max-width:560px){
+  .container{padding:10px 10px 20px}
+  .info-grid{grid-template-columns:1fr 1fr}
+  .nav-sub{font-size:10px}
+  .sum-score{flex:1 1 100%;display:flex;align-items:center;justify-content:space-between;margin-left:0;border-top:1px solid var(--line);padding-top:10px}
+  #pane-summary [style*="1fr 1fr 1fr;gap:10px"]{grid-template-columns:1fr 1fr!important}
+  .top-card{flex-direction:column;align-items:flex-start;gap:10px}
+  .prog-wrap{width:100%}.prog-bar{flex:1;width:auto}
+  #qbar .qtxt{font-size:11px}
+  .container>div:first-child{padding:18px 14px 14px!important}
+  .container>div:first-child>img{height:64px!important}
+  .container>div:first-child>div:nth-of-type(n+3){margin-top:8px!important}
+}
+@media (min-width:640px){
+  .chk-row{flex-wrap:nowrap;align-items:center}
+  .chk-main{flex:1 1 auto}
+  .chk-btns{flex:0 0 auto;display:flex;gap:6px;margin-top:0}
+  .cbtn{width:50px;height:42px}
+  .extra{padding-left:60px}
+  #pane-hist>div:first-child>*{flex:1 1 0!important}
+}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+@media print{.navbar,#sticky-head,.action-row,.toast,#hist-search{display:none!important}body{background:#fff}}
 </style>
 </head>
 <body>
@@ -722,6 +848,7 @@ function handleSave(){
     buildUI();
     updateStats();
     updateEvidCount();
+    if(window.clearHeader)clearHeader();
     // Restore history from localStorage
     document.getElementById('hist-cnt').textContent = history.length;
     // Switch to history tab to show saved result
@@ -979,9 +1106,7 @@ function renderHist(){
   history.forEach((r,idx)=>{
     const tot=r.p+r.f,pBar=tot>0?Math.round(r.p/tot*100):0,fBar=tot>0?Math.round(r.f/tot*100):0;
     const card=document.createElement('div');card.className='hist-card';
-    card.innerHTML=`<div class="hist-top"><div><div class="hist-branch">${r.branch} <span style="font-size:11px;color:#999;font-weight:400">${r.code}</span></div><div class="hist-meta">${r.date} · ผู้ตรวจ: ${r.auditor} · ${r.round}</div><div style="margin-top:5px;display:flex;gap:6px;align-items:center"><span class="rbadge ${r.result==='Excellent'?'rb-excellent':r.result==='Pass'?'rb-pass':r.result==='Watch'?'rb-watch':'rb-fail'}">${r.result}</span>${r.evidenceCount>0?`<span style="font-size:10px;color:#1565C0;background:#E3F2FD;padding:2px 7px;border-radius:10px;font-weight:600">📷 ${r.evidenceCount} รูป</span>`:''}</div></div><div style="text-align:right"><div class="hist-score ${r.pct>=80?'pass':'fail'}">${r.pct}%</div><div style="font-size:10px;color:#999">P:${r.p} F:${r.f}</div><button class="del-btn" onclick="exportHistPDF(${idx})" title="Export PDF" style="color:#1565C0">📄</button>
-          <button class="del-btn" onclick="editRecord(${idx})" title="แก้ไข" style="color:#C9A84C">✏️</button>
-          <button class="del-btn" onclick="deleteRecord(${idx})" title="ลบ">🗑</button></div></div><div class="hbar-row"><div style="font-size:10px;color:#2E7D32;min-width:26px">P${r.p}</div><div class="hbar-wrap"><div class="hbar-fill" style="background:#4CAF50;width:${pBar}%"></div></div><div style="font-size:10px;color:#D32F2F;min-width:26px">F${r.f}</div><div class="hbar-wrap"><div class="hbar-fill" style="background:#D32F2F;width:${fBar}%"></div></div></div><div id="hdet-${idx}" style="display:none;margin-top:10px;border-top:1px solid #f5f5f5;padding-top:10px">${r.sections.map(s=>`<div class="det-section"><span>${s.title}</span><span>ผ่าน ${s.p}/${s.total} · ไม่ผ่าน ${s.f}</span></div>`).join('')}${r.sections.some(s=>s.fails&&s.fails.length)?`<div style="margin-top:8px"><b style="font-size:11px;color:#888">รายการที่ไม่ผ่าน</b><div style="margin-top:4px">${r.sections.flatMap(s=>(s.fails||[]).map(f=>`<div class="det-fail">${f.item}${f.note?` (${f.note})`:''}<div class="det-imgs">${(f.images||[]).map(img=>`<img src="${img}">`).join('')}</div></div>`)).join('')}</div></div>`:''}</div><button class="expand-btn" id="ebtn-${idx}" onclick="const d=document.getElementById('hdet-${idx}'),b=document.getElementById('ebtn-${idx}'),o=d.style.display!=='none';d.style.display=o?'none':'block';b.textContent=o?'▼ ดูรายละเอียด':'▲ ซ่อน'">▼ ดูรายละเอียด</button>`;
+    card.innerHTML=`<div class="hist-top"><div><div class="hist-branch">${r.branch} <span style="font-size:11px;color:#999;font-weight:400">${r.code}</span></div><div class="hist-meta">${r.date} · ผู้ตรวจ: ${r.auditor} · ${r.round}</div><div style="margin-top:5px;display:flex;gap:6px;align-items:center"><span class="rbadge ${r.result==='Excellent'?'rb-excellent':r.result==='Pass'?'rb-pass':r.result==='Watch'?'rb-watch':'rb-fail'}">${r.result}</span>${r.evidenceCount>0?`<span style="font-size:10px;color:#1565C0;background:#E3F2FD;padding:2px 7px;border-radius:10px;font-weight:600">📷 ${r.evidenceCount} รูป</span>`:''}</div></div><div style="text-align:right"><div class="hist-score ${r.pct>=80?'pass':'fail'}">${r.pct}%</div><div style="font-size:10px;color:#999">P:${r.p} F:${r.f}</div></div></div><div class="hbtns"><button class="hbtn" onclick="exportHistPDF(${idx})">📄 รายงาน PDF</button><button class="hbtn" onclick="editRecord(${idx})">✏️ แก้ไข</button><button class="hbtn danger" onclick="deleteRecord(${idx})" aria-label="ลบ">🗑 ลบ</button></div><div class="hbar-row"><div style="font-size:10px;color:#2E7D32;min-width:26px">P${r.p}</div><div class="hbar-wrap"><div class="hbar-fill" style="background:#4CAF50;width:${pBar}%"></div></div><div style="font-size:10px;color:#D32F2F;min-width:26px">F${r.f}</div><div class="hbar-wrap"><div class="hbar-fill" style="background:#D32F2F;width:${fBar}%"></div></div></div><div id="hdet-${idx}" style="display:none;margin-top:10px;border-top:1px solid #f5f5f5;padding-top:10px">${r.sections.map(s=>`<div class="det-section"><span>${s.title}</span><span>ผ่าน ${s.p}/${s.total} · ไม่ผ่าน ${s.f}</span></div>`).join('')}${r.sections.some(s=>s.fails&&s.fails.length)?`<div style="margin-top:8px"><b style="font-size:11px;color:#888">รายการที่ไม่ผ่าน</b><div style="margin-top:4px">${r.sections.flatMap(s=>(s.fails||[]).map(f=>`<div class="det-fail">${f.item}${f.note?` (${f.note})`:''}<div class="det-imgs">${(f.images||[]).map(img=>`<img src="${img}">`).join('')}</div></div>`)).join('')}</div></div>`:''}</div><button class="expand-btn" id="ebtn-${idx}" onclick="const d=document.getElementById('hdet-${idx}'),b=document.getElementById('ebtn-${idx}'),o=d.style.display!=='none';d.style.display=o?'none':'block';b.textContent=o?'▼ ดูรายละเอียด':'▲ ซ่อน'">▼ ดูรายละเอียด</button>`;
     el.appendChild(card);
   });
 }
@@ -1481,6 +1606,72 @@ function showToast(msg){const t=document.getElementById('toast');t.textContent=m
 
 loadHist();init();buildUI();updateStats();document.getElementById('hist-cnt').textContent=history.length;
 setTimeout(loadDraft,100);
+
+// ===== UX layer v2 =====
+(function(){
+  const $=id=>document.getElementById(id);
+  // 1) sticky head: tabs + quick progress bar
+  const tabBar=document.querySelector('.tab-bar');
+  if(tabBar&&!$('sticky-head')){
+    const head=document.createElement('div');head.id='sticky-head';
+    tabBar.parentNode.insertBefore(head,tabBar);head.appendChild(tabBar);
+    const q=document.createElement('div');q.id='qbar';
+    q.innerHTML='<div class="qtrack"><div class="qfill" id="qfill"></div></div><div class="qtxt" id="qtxt">0/0</div><button type="button" id="qnext" onclick="jumpNext()">ถัดไป ↓</button>';
+    head.appendChild(q);
+    tabBar.setAttribute('role','tablist');
+    ['form','hist','summary'].forEach(t=>{const b=$('tab-'+t);if(b){b.setAttribute('role','tab');b.setAttribute('aria-selected',t==='form')}});
+    tabBar.addEventListener('keydown',e=>{const tabs=[...tabBar.querySelectorAll('.ptab')];const i=tabs.indexOf(document.activeElement);if(i<0)return;
+      if(e.key==='ArrowRight'||e.key==='ArrowLeft'){e.preventDefault();const n=tabs[(i+(e.key==='ArrowRight'?1:-1)+tabs.length)%tabs.length];n.focus();n.click()}});
+  }
+  // 2) first unfilled row
+  window.jumpNext=function(){
+    for(let si=0;si<SECTIONS.length;si++)for(let ii=0;ii<SECTIONS[si].items.length;ii++){
+      const k=si+'-'+ii;if(state[k]&&state[k].val===null){
+        const body=$('sb-'+si);if(body&&body.style.display==='none'){body.style.display='block';const ch=$('sch-'+si);if(ch)ch.style.transform='rotate(180deg)'}
+        const row=$('bp-'+k)&&$('bp-'+k).closest('.chk-row');
+        if(row){row.scrollIntoView({behavior:'smooth',block:'center'});row.classList.remove('flash');void row.offsetWidth;row.classList.add('flash')}
+        return true}}
+    return false};
+  // 3) row state colouring + haptic
+  function paintRow(k){const b=$('bp-'+k);const row=b&&b.closest('.chk-row');if(row){const v=state[k]&&state[k].val;if(v)row.dataset.v=v;else delete row.dataset.v}}
+  const _setVal=setVal;
+  setVal=function(si,ii,val){_setVal(si,ii,val);paintRow(si+'-'+ii);try{navigator.vibrate&&navigator.vibrate(8)}catch(e){}};
+  const _updateStats=updateStats;
+  updateStats=function(){_updateStats();
+    const u=parseInt($('cnt-u').textContent)||0,done=TOTAL-u;
+    const f=$('qfill'),t=$('qtxt'),n=$('qnext');
+    if(f)f.style.width=Math.round(done/TOTAL*100)+'%';
+    if(t)t.textContent=u>0?`กรอกแล้ว ${done}/${TOTAL} · เหลือ ${u}`:`ครบ ${TOTAL}/${TOTAL} ✓`;
+    if(n){n.disabled=u===0;n.textContent=u>0?'ถัดไป ↓':'พร้อมบันทึก'}
+    Object.keys(state).forEach(paintRow)};
+  // 4) tabs: keep scroll position per tab, aria, quick bar visibility
+  const _switchTab=switchTab,pos={};let cur='form';
+  switchTab=function(t){pos[cur]=window.scrollY;_switchTab(t);cur=t;
+    ['form','hist','summary'].forEach(x=>{const b=$('tab-'+x);if(b)b.setAttribute('aria-selected',x===t)});
+    const q=$('qbar');if(q)q.style.display=t==='form'?'flex':'none';
+    window.scrollTo({top:t==='form'?(pos.form||0):0,behavior:'instant'in window?'instant':'auto'})};
+  // 5) save guard: branch required, jump to unfilled
+  const _handleSave=handleSave;
+  handleSave=function(){
+    const u=parseInt($('cnt-u').textContent)||0;
+    if(u>0){showToast(`ยังมี ${u} รายการที่ยังไม่กรอก — พาไปรายการถัดไปให้แล้ว`);jumpNext();return}
+    const br=$('f-branch');
+    if(!br.value.trim()){showToast('กรุณากรอกชื่อสาขาก่อนบันทึก');window.scrollTo({top:0,behavior:'smooth'});setTimeout(()=>br.focus(),350);return}
+    _handleSave()};
+  // 6) reset also clears draft + header fields
+  window.clearHeader=function(){['f-branch','f-code','f-manager','f-round'].forEach(id=>{const e=$(id);if(e)e.value=''})};
+  const _handleReset=handleReset;
+  handleReset=function(){if(!confirm('ล้างข้อมูลทั้งหมด? (ข้อมูลที่ยังไม่บันทึกจะหาย)'))return;
+    init();buildUI();updateStats();updateEvidCount();clearHeader();try{localStorage.removeItem('cc_draft')}catch(e){}idbSet('draft_ev',null);window.scrollTo({top:0,behavior:'smooth'})};
+  // 7) history: search box + labelled buttons
+  const list=$('hist-list');
+  if(list&&!$('hist-search')){
+    const s=document.createElement('input');s.id='hist-search';s.type='search';s.placeholder='🔍 ค้นหาสาขา / ผู้ตรวจ / วันที่';s.setAttribute('aria-label','ค้นหาประวัติ');
+    s.addEventListener('input',()=>{const q=s.value.trim().toLowerCase();list.querySelectorAll('.hist-card').forEach(c=>{c.style.display=!q||c.textContent.toLowerCase().includes(q)?'':'none'})});
+    list.parentNode.insertBefore(s,list)}
+  updateStats();
+})();
+
 ['f-branch','f-code','f-date','f-auditor','f-manager','f-round'].forEach(id=>{const e=document.getElementById(id);if(e)e.addEventListener('input',autoSave)});
 </script>
 
