@@ -409,6 +409,38 @@ body{color:var(--ink);background:radial-gradient(110% 55% at 85% -8%,rgba(255,11
 .set-row{display:flex;flex-direction:column;gap:6px;padding:10px 0;border-bottom:1px solid rgba(255,255,255,.08);font-size:14px}
 .set-row select{min-height:46px;border-radius:14px;border:1px solid var(--edge);background:rgba(0,0,0,.35);color:var(--ink);padding:0 12px;font-family:inherit;font-size:16px;color-scheme:dark}
 .set-note{margin-top:12px;font-size:11px;color:var(--mut);line-height:1.6}
+/* auth gate + locks */
+body:not(.authed) .container,body:not(.authed) .tab-bar,body:not(.authed) #btn-set,body:not(.authed) #user-chip{display:none!important}
+#gate{position:fixed;inset:0;z-index:500;display:flex;align-items:center;justify-content:center;padding:18px;background:radial-gradient(110% 55% at 85% -8%,rgba(255,110,30,.28),transparent 62%),linear-gradient(180deg,#1a0b04,#0d0502 80%);overflow-y:auto}
+.gate-box{width:100%;max-width:380px;text-align:center;background:linear-gradient(160deg,rgba(255,255,255,.09),rgba(255,255,255,.03));border:1px solid rgba(255,255,255,.14);border-radius:28px;padding:26px 20px calc(24px + env(safe-area-inset-bottom));box-shadow:0 24px 60px rgba(0,0,0,.55);color:#f3e9e0}
+.gate-logo{height:64px;background:#fff;border-radius:14px;padding:6px 12px;margin-bottom:16px;object-fit:contain;filter:none!important}
+.gate-h{font-size:19px;font-weight:700;margin-bottom:4px}
+.gate-sub{font-size:13px;color:#a58f80;margin-bottom:16px;line-height:1.6}
+.gate-who{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-bottom:14px}
+.gate-chip{min-height:44px;padding:0 16px;border-radius:999px;border:1px solid rgba(255,255,255,.16);background:rgba(255,255,255,.06);color:#e8d9cc;font:600 14px inherit;font-family:inherit;cursor:pointer}
+.gate-chip.on{background:linear-gradient(180deg,#ff8a3d,#e8540c);color:#fff;border-color:rgba(255,255,255,.3);box-shadow:0 6px 18px rgba(255,106,30,.4)}
+.gate-pin{display:block;width:100%;min-height:54px;margin:0 0 10px;border-radius:16px;border:1px solid rgba(255,255,255,.16);background:rgba(0,0,0,.35);color:#fff;text-align:center;font-size:24px;letter-spacing:.4em;font-family:inherit}
+.gate-pin::placeholder{letter-spacing:.1em;font-size:15px;color:#7d6a5c}
+.gate-pin:focus{outline:none;border-color:#ff7a2f;box-shadow:0 0 0 3px rgba(255,122,47,.25)}
+.gate-err{min-height:20px;margin:2px 0 10px;font-size:13px;color:#ff9a9a}
+.gate-btn{width:100%;min-height:52px;border-radius:999px;border:1px solid rgba(255,255,255,.28);background:linear-gradient(180deg,#ff8a3d,#e8540c);color:#fff;font:700 16px inherit;font-family:inherit;cursor:pointer;box-shadow:0 10px 28px rgba(255,106,30,.4)}
+.gate-btn:active{transform:scale(.98)}
+#user-chip{height:42px;padding:0 14px;border-radius:999px;border:1px solid var(--edge);background:rgba(255,255,255,.08);color:var(--ink);font:600 13px inherit;font-family:inherit;cursor:pointer;white-space:nowrap;max-width:46vw;overflow:hidden;text-overflow:ellipsis}
+.locked-card{opacity:.62}
+.locked-card .sec-ttl::after{content:' 🔒';font-size:12px}
+.locked-card .cbtn{cursor:not-allowed}
+.own-chip.mine{background:rgba(76,175,80,.22);border-color:rgba(120,220,150,.6);color:#b9f5cd}
+.role-member #btn-set,.role-member .adm,.role-member [onclick="handleReset()"],.role-member #pane-hist>div:first-child>label{display:none!important}
+.pin-sec{margin-top:6px}
+.pin-row{display:flex;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid rgba(255,255,255,.08);font-size:14px}
+.pin-row>span{flex:1;min-width:0}
+.pin-row small{display:block;color:var(--mut);font-size:11px}
+.pin-row input{width:92px;min-height:42px;border-radius:12px;border:1px solid var(--edge);background:rgba(0,0,0,.35);color:var(--ink);text-align:center;letter-spacing:.25em;font-family:inherit;font-size:16px}
+.pin-row button{min-height:42px;padding:0 12px;border-radius:999px;border:1px solid rgba(255,255,255,.25);background:rgba(255,255,255,.1);color:var(--ink);font-weight:600;font-family:inherit;cursor:pointer}
+
+.toast{z-index:600!important}
+
+@media(max-width:560px){.nav-sub{font-size:0!important;gap:0}#cloud-badge{font-size:11px!important;white-space:nowrap}.navbar{padding:0 12px!important;gap:8px}#user-chip{padding:0 12px;font-size:13px;max-width:42vw}}
 </style>
 </head>
 <body>
@@ -847,6 +879,7 @@ async function sbList(){const r=await fetch(SB_URL+'/rest/v1/audits?select=id,up
 async function sbGet(id){const r=await fetch(SB_URL+'/rest/v1/audits?select=data&id=eq.'+id,{headers:sbH()});if(!r.ok)throw new Error('get '+r.status);const j=await r.json();return j[0]?j[0].data:null}
 async function sbPut(rec){const r=await fetch(SB_URL+'/rest/v1/audits?on_conflict=id',{method:'POST',headers:sbH({Prefer:'resolution=merge-duplicates,return=minimal'}),body:JSON.stringify({id:rec.id,branch:rec.branch||'',audit_date:rec.date||'',pct:rec.pct||0,data:rec,updated_at:recISO(rec)})});if(!r.ok)throw new Error('save '+r.status)}
 async function syncCloud(manual){
+  if(!AUTH.user)return;
   if(syncing){syncAgain=true;return}
   syncing=true;cloudBadge('☁️ กำลังซิงค์…');
   try{
@@ -1009,7 +1042,7 @@ function handleSave(){
   let p=0,f=0,n=0;
   const sections=SECTIONS.map((s,si)=>{let sp=0,sf=0,sn=0;const fails=[];const allItems=[];s.items.forEach((item,ii)=>{const k=`${si}-${ii}`,v=state[k].val,note=state[k].note,imgs=(evidences[k]||[]).map(e=>e.data);const itemTxt=item.t||item;if(v==='P'){sp++;allItems.push({item:itemTxt,val:'P',note,images:imgs})}else if(v==='F'){sf++;fails.push({item:itemTxt,note,images:imgs});allItems.push({item:itemTxt,val:'F',note,images:imgs})}else{sn++;allItems.push({item:itemTxt,val:'NA',note,images:imgs})}});p+=sp;f+=sf;n+=sn;return{title:s.title,owner:ownerOf(s.title),color:s.color,p:sp,f:sf,n:sn,total:s.items.length,fails,allItems}});
   const pct=Math.round(p/(p+f)*100),totalEvs=Object.values(evidences).reduce((a,arr)=>a+arr.length,0);
-  history=history.filter(x=>x.id!==editingId);history.unshift({ua:new Date().toISOString(),id:editingId||Date.now(),branch,code,date,auditor,manager,round,p,f,n,pct,result:pct>=90?'Excellent':pct>=80?'Pass':pct>=70?'Watch':'Fail',sections,evidenceCount:totalEvs});
+  history=history.filter(x=>x.id!==editingId);history.unshift({ua:new Date().toISOString(),by:(AUTH.user?AUTH.user.name:''),id:editingId||Date.now(),branch,code,date,auditor,manager,round,p,f,n,pct,result:pct>=90?'Excellent':pct>=80?'Pass':pct>=70?'Watch':'Fail',sections,evidenceCount:totalEvs});
   markPend(history[0].id,'s');editingId=null;saveHist();syncCloud();idbSet('draft_ev',null);
   autoBackup();
   localStorage.removeItem('cc_draft');
@@ -1279,7 +1312,7 @@ function renderHist(){
   history.forEach((r,idx)=>{
     const tot=r.p+r.f,pBar=tot>0?Math.round(r.p/tot*100):0,fBar=tot>0?Math.round(r.f/tot*100):0;
     const card=document.createElement('div');card.className='hist-card';
-    card.innerHTML=`<div class="hist-top"><div><div class="hist-branch">${r.branch} <span style="font-size:11px;color:#999;font-weight:400">${r.code}</span></div><div class="hist-meta">${r.date} · ผู้ตรวจ: ${r.auditor} · ${r.round}</div><div style="margin-top:5px;display:flex;gap:6px;align-items:center"><span class="rbadge ${r.result==='Excellent'?'rb-excellent':r.result==='Pass'?'rb-pass':r.result==='Watch'?'rb-watch':'rb-fail'}">${r.result}</span>${r.evidenceCount>0?`<span style="font-size:10px;color:#1565C0;background:#E3F2FD;padding:2px 7px;border-radius:10px;font-weight:600">📷 ${r.evidenceCount} รูป</span>`:''}</div></div><div style="text-align:right"><div class="hist-score ${r.pct>=80?'pass':'fail'}">${r.pct}%</div><div style="font-size:10px;color:#999">P:${r.p} F:${r.f}</div></div></div><div class="hbtns"><button class="hbtn" onclick="exportHistPDF(${idx})">📄 รายงาน PDF</button><button class="hbtn" onclick="editRecord(${idx})">✏️ แก้ไข</button><button class="hbtn danger" onclick="deleteRecord(${idx})" aria-label="ลบ">🗑 ลบ</button></div><div class="hbar-row"><div style="font-size:10px;color:#2E7D32;min-width:26px">P${r.p}</div><div class="hbar-wrap"><div class="hbar-fill" style="background:#4CAF50;width:${pBar}%"></div></div><div style="font-size:10px;color:#D32F2F;min-width:26px">F${r.f}</div><div class="hbar-wrap"><div class="hbar-fill" style="background:#D32F2F;width:${fBar}%"></div></div></div><div id="hdet-${idx}" style="display:none;margin-top:10px;border-top:1px solid #f5f5f5;padding-top:10px">${r.sections.map(s=>`<div class="det-section"><span>${s.title}${ownerTag(s)}</span><span>ผ่าน ${s.p}/${s.total} · ไม่ผ่าน ${s.f}</span></div>`).join('')}${r.sections.some(s=>s.fails&&s.fails.length)?`<div style="margin-top:8px"><b style="font-size:11px;color:#888">รายการที่ไม่ผ่าน</b><div style="margin-top:4px">${r.sections.flatMap(s=>(s.fails||[]).map(f=>`<div class="det-fail">${f.item}${f.note?` (${f.note})`:''}<div class="det-imgs">${(f.images||[]).map(img=>`<img src="${img}">`).join('')}</div></div>`)).join('')}</div></div>`:''}</div><button class="expand-btn" id="ebtn-${idx}" onclick="const d=document.getElementById('hdet-${idx}'),b=document.getElementById('ebtn-${idx}'),o=d.style.display!=='none';d.style.display=o?'none':'block';b.textContent=o?'▼ ดูรายละเอียด':'▲ ซ่อน'">▼ ดูรายละเอียด</button>`;
+    card.innerHTML=`<div class="hist-top"><div><div class="hist-branch">${r.branch} <span style="font-size:11px;color:#999;font-weight:400">${r.code}</span></div><div class="hist-meta">${r.date} · ผู้ตรวจ: ${r.auditor} · ${r.round}${r.by?' · บันทึกโดย '+escH(r.by):''}</div><div style="margin-top:5px;display:flex;gap:6px;align-items:center"><span class="rbadge ${r.result==='Excellent'?'rb-excellent':r.result==='Pass'?'rb-pass':r.result==='Watch'?'rb-watch':'rb-fail'}">${r.result}</span>${r.evidenceCount>0?`<span style="font-size:10px;color:#1565C0;background:#E3F2FD;padding:2px 7px;border-radius:10px;font-weight:600">📷 ${r.evidenceCount} รูป</span>`:''}</div></div><div style="text-align:right"><div class="hist-score ${r.pct>=80?'pass':'fail'}">${r.pct}%</div><div style="font-size:10px;color:#999">P:${r.p} F:${r.f}</div></div></div><div class="hbtns"><button class="hbtn" onclick="exportHistPDF(${idx})">📄 รายงาน PDF</button><button class="hbtn adm" onclick="editRecord(${idx})">✏️ แก้ไข</button><button class="hbtn danger adm" onclick="deleteRecord(${idx})" aria-label="ลบ">🗑 ลบ</button></div><div class="hbar-row"><div style="font-size:10px;color:#2E7D32;min-width:26px">P${r.p}</div><div class="hbar-wrap"><div class="hbar-fill" style="background:#4CAF50;width:${pBar}%"></div></div><div style="font-size:10px;color:#D32F2F;min-width:26px">F${r.f}</div><div class="hbar-wrap"><div class="hbar-fill" style="background:#D32F2F;width:${fBar}%"></div></div></div><div id="hdet-${idx}" style="display:none;margin-top:10px;border-top:1px solid #f5f5f5;padding-top:10px">${r.sections.map(s=>`<div class="det-section"><span>${s.title}${ownerTag(s)}</span><span>ผ่าน ${s.p}/${s.total} · ไม่ผ่าน ${s.f}</span></div>`).join('')}${r.sections.some(s=>s.fails&&s.fails.length)?`<div style="margin-top:8px"><b style="font-size:11px;color:#888">รายการที่ไม่ผ่าน</b><div style="margin-top:4px">${r.sections.flatMap(s=>(s.fails||[]).map(f=>`<div class="det-fail">${f.item}${f.note?` (${f.note})`:''}<div class="det-imgs">${(f.images||[]).map(img=>`<img src="${img}">`).join('')}</div></div>`)).join('')}</div></div>`:''}</div><button class="expand-btn" id="ebtn-${idx}" onclick="const d=document.getElementById('hdet-${idx}'),b=document.getElementById('ebtn-${idx}'),o=d.style.display!=='none';d.style.display=o?'none':'block';b.textContent=o?'▼ ดูรายละเอียด':'▲ ซ่อน'">▼ ดูรายละเอียด</button>`;
     el.appendChild(card);
   });
 }
@@ -1883,9 +1916,9 @@ setTimeout(loadDraft,100);
 })();
 
 // ===== OWNERS: ผู้รับผิดชอบรายหมวด (ทีมเทรน) =====
-const OWN_DEF={members:['โจ','แสตมป์','ตอง'],map:{},ua:null};
+const OWN_DEF={members:['โจ','แสตมป์','ตอง'],map:{},pins:{},salt:'',ua:null};
 function escH(s){return String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
-function getOwners(){const o=lsGet('cc_owners','null');return o&&Array.isArray(o.members)?o:JSON.parse(JSON.stringify(OWN_DEF))}
+function getOwners(){const o=lsGet('cc_owners','null');const r=o&&Array.isArray(o.members)?o:JSON.parse(JSON.stringify(OWN_DEF));r.map=r.map||{};r.pins=r.pins||{};r.salt=r.salt||'';return r}
 function setOwners(o,fromCloud){
   try{localStorage.setItem('cc_owners',JSON.stringify(o))}catch(e){}
   paintOwners();if(!fromCloud)syncCloud()}
@@ -1902,8 +1935,8 @@ function failsHtml(fails){
       (g[n].length>10?'<li>… และอีก '+(g[n].length-10)+' รายการ</li>':'')+'</ul></div>').join('')}
 async function syncSettings(sRow){
   const S=getOwners();const lt=Date.parse(S.ua||'')||0;
-  if(sRow&&sRow.t>lt+1000){const d=await sbGet(1);if(d&&d.settings){setOwners({members:d.members||OWN_DEF.members,map:d.map||{},ua:d.ua},true);return}}
-  if((!sRow&&S.ua)||(sRow&&lt>sRow.t+1000)){await sbPut({id:1,settings:true,members:S.members,map:S.map,ua:S.ua})}}
+  if(sRow&&sRow.t>lt+1000){const d=await sbGet(1);if(d&&d.settings){setOwners({members:d.members||OWN_DEF.members,map:d.map||{},pins:d.pins||{},salt:d.salt||'',ua:d.ua},true);if(AUTH.user&&!sessionOK(lsGet('cc_session','null')))logout();return}}
+  if((!sRow&&S.ua)||(sRow&&lt>sRow.t+1000)){await sbPut({id:1,settings:true,members:S.members,map:S.map,pins:S.pins,salt:S.salt,ua:S.ua})}}
 function openSettings(){
   let m=document.getElementById('set-modal');if(m)m.remove();
   m=document.createElement('div');m.id='set-modal';m.setAttribute('role','dialog');m.setAttribute('aria-modal','true');
@@ -1916,15 +1949,17 @@ function openSettings(){
     m.innerHTML='<div class="set-box"><div class="set-h"><b>⚙️ ตั้งค่าผู้รับผิดชอบรายหมวด</b><button type="button" class="set-x" aria-label="ปิด">✕</button></div>'+
       '<div class="set-sub">ทีมเทรนที่ดูแล</div><div class="set-chips">'+O.members.map((n,i)=>'<span class="set-chip">👤 '+escH(n)+'<button type="button" data-rm="'+i+'" aria-label="ลบ '+escH(n)+'">✕</button></span>').join('')+'</div>'+
       '<div class="set-add"><input id="set-new" type="text" placeholder="เพิ่มชื่อ เช่น ชื่อเล่น" maxlength="30"><button type="button" id="set-addb">+ เพิ่ม</button></div>'+
+      '<div class="set-sub" style="margin-top:14px">รหัส PIN เข้าแอป (4–6 หลัก)</div><div class="pin-sec">'+[{k:'__admin',l:'ผู้ดูแลระบบ (เจ้าของ)'}].concat(O.members.map(n=>({k:n,l:n}))).map(p=>'<div class="pin-row"><span>'+escH(p.l)+'<small>'+(O.pins[p.k]?'ตั้งรหัสแล้ว ✓':'ยังไม่ตั้งรหัส — เข้าแอปไม่ได้')+'</small></span><input type="password" inputmode="numeric" maxlength="6" placeholder="รหัสใหม่" data-pk="'+escH(p.k)+'"><button type="button" data-pset="'+escH(p.k)+'">ตั้ง</button></div>').join('')+'</div>'+
       '<div class="set-sub" style="margin-top:14px">เลือกผู้ดูแลแต่ละหมวด</div>'+
       SECTIONS.map((s,si)=>'<label class="set-row"><span>'+escH(s.title)+'</span><select data-si="'+si+'"><option value="">— ยังไม่กำหนด —</option>'+O.members.map(n=>'<option'+((O.map[s.title]===n)?' selected':'')+'>'+escH(n)+'</option>').join('')+'</select></label>').join('')+
       '<div class="set-note">บันทึกอัตโนมัติ และแชร์ให้ทุกเครื่องผ่านส่วนกลาง · ใบตรวจที่บันทึกจะจดชื่อผู้รับผิดชอบไว้ในแต่ละหมวด</div></div>';
     m.querySelector('.set-x').onclick=close;
     m.querySelectorAll('[data-rm]').forEach(b=>b.onclick=()=>{const O2=getOwners();const n=O2.members[+b.dataset.rm];
       if(!confirm('ลบ "'+n+'" ออกจากรายชื่อ? (หมวดที่ให้ดูแลอยู่จะกลับเป็นยังไม่กำหนด)'))return;
-      O2.members.splice(+b.dataset.rm,1);Object.keys(O2.map).forEach(t=>{if(O2.map[t]===n)delete O2.map[t]});save(O2);draw()});
+      O2.members.splice(+b.dataset.rm,1);Object.keys(O2.map).forEach(t=>{if(O2.map[t]===n)delete O2.map[t]});delete O2.pins[n];save(O2);draw()});
     const add=()=>{const v=m.querySelector('#set-new').value.trim();if(!v)return;const O2=getOwners();
       if(O2.members.includes(v)){showToast('มีชื่อนี้อยู่แล้ว');return}O2.members.push(v);save(O2);draw()};
+    m.querySelectorAll('[data-pset]').forEach(b=>b.onclick=()=>{const k=b.dataset.pset;const inp=[...m.querySelectorAll('[data-pk]')].find(x=>x.dataset.pk===k);const r=authSetPin(k,inp.value);showToast(r.ok?'✅ ตั้งรหัสแล้ว':r.msg);if(r.ok)draw()});
     m.querySelector('#set-addb').onclick=add;
     m.querySelector('#set-new').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();add()}});
     m.querySelectorAll('select[data-si]').forEach(sel=>sel.onchange=()=>{const O2=getOwners();const t=SECTIONS[+sel.dataset.si].title;
@@ -1939,6 +1974,141 @@ function openSettings(){
   document.addEventListener('keydown',e=>{if(e.key==='Escape'){const m=document.getElementById('set-modal');if(m){m.remove();document.body.style.overflow=''}}});
   const _b=buildUI;buildUI=function(){_b();paintOwners()};paintOwners();
 })();
+
+// ===== AUTH: PIN เข้าแอป + สิทธิ์รายหมวด =====
+const SHA_K=new Uint32Array([0x428a2f98,0x71374491,0xb5c0fbcf,0xe9b5dba5,0x3956c25b,0x59f111f1,0x923f82a4,0xab1c5ed5,0xd807aa98,0x12835b01,0x243185be,0x550c7dc3,0x72be5d74,0x80deb1fe,0x9bdc06a7,0xc19bf174,0xe49b69c1,0xefbe4786,0x0fc19dc6,0x240ca1cc,0x2de92c6f,0x4a7484aa,0x5cb0a9dc,0x76f988da,0x983e5152,0xa831c66d,0xb00327c8,0xbf597fc7,0xc6e00bf3,0xd5a79147,0x06ca6351,0x14292967,0x27b70a85,0x2e1b2138,0x4d2c6dfc,0x53380d13,0x650a7354,0x766a0abb,0x81c2c92e,0x92722c85,0xa2bfe8a1,0xa81a664b,0xc24b8b70,0xc76c51a3,0xd192e819,0xd6990624,0xf40e3585,0x106aa070,0x19a4c116,0x1e376c08,0x2748774c,0x34b0bcb5,0x391c0cb3,0x4ed8aa4a,0x5b9cca4f,0x682e6ff3,0x748f82ee,0x78a5636f,0x84c87814,0x8cc70208,0x90befffa,0xa4506ceb,0xbef9a3f7,0xc67178f2]);
+function sha256hex(str){
+  const m=new TextEncoder().encode(str),l=m.length,n=((l+9+63)>>6)<<6,buf=new Uint8Array(n);buf.set(m);buf[l]=0x80;
+  const dv=new DataView(buf.buffer);dv.setUint32(n-4,(l*8)>>>0);dv.setUint32(n-8,Math.floor(l*8/4294967296));
+  const h=new Uint32Array([0x6a09e667,0xbb67ae85,0x3c6ef372,0xa54ff53a,0x510e527f,0x9b05688c,0x1f83d9ab,0x5be0cd19]);
+  const w=new Uint32Array(64);
+  for(let o=0;o<n;o+=64){
+    for(let i=0;i<16;i++)w[i]=dv.getUint32(o+i*4);
+    for(let i=16;i<64;i++){const a=w[i-15],c=w[i-2];
+      const s0=((a>>>7)|(a<<25))^((a>>>18)|(a<<14))^(a>>>3),s1=((c>>>17)|(c<<15))^((c>>>19)|(c<<13))^(c>>>10);
+      w[i]=(w[i-16]+s0+w[i-7]+s1)>>>0}
+    let a=h[0],b=h[1],c=h[2],d=h[3],e=h[4],f=h[5],g=h[6],k=h[7];
+    for(let i=0;i<64;i++){
+      const S1=((e>>>6)|(e<<26))^((e>>>11)|(e<<21))^((e>>>25)|(e<<7)),ch=(e&f)^(~e&g),t1=(k+S1+ch+SHA_K[i]+w[i])>>>0;
+      const S0=((a>>>2)|(a<<30))^((a>>>13)|(a<<19))^((a>>>22)|(a<<10)),mj=(a&b)^(a&c)^(b&c),t2=(S0+mj)>>>0;
+      k=g;g=f;f=e;e=(d+t1)>>>0;d=c;c=b;b=a;a=(t1+t2)>>>0}
+    h[0]+=a;h[1]+=b;h[2]+=c;h[3]+=d;h[4]+=e;h[5]+=f;h[6]+=g;h[7]+=k}
+  return Array.from(h).map(x=>x.toString(16).padStart(8,'0')).join('')}
+function hashPin(key,pin,salt){let x=salt+'|'+key+'|'+pin;for(let i=0;i<2000;i++)x=sha256hex(x+salt);return x}
+function newSalt(){const a=new Uint8Array(12);try{crypto.getRandomValues(a)}catch(e){for(let i=0;i<12;i++)a[i]=Math.floor(Math.random()*256)}return Array.from(a).map(x=>x.toString(16).padStart(2,'0')).join('')}
+const AUTH={user:null};
+const ADMIN_KEY='__admin';
+const $g=id=>document.getElementById(id);
+function isAdmin(){return !!(AUTH.user&&AUTH.user.role==='admin')}
+function canTick(si){const u=AUTH.user;if(!u)return false;if(u.role==='admin')return true;return ownerOf(SECTIONS[si].title)===u.key}
+function pinOk(p){return /^[0-9]{4,6}$/.test(p||'')}
+function sessionOK(s){const O=getOwners();return !!(s&&s.exp>Date.now()&&((s.key===ADMIN_KEY&&O.pins[ADMIN_KEY])||(O.members.includes(s.key)&&O.pins[s.key])))}
+function setUser(key){AUTH.user={key,name:key===ADMIN_KEY?'ผู้ดูแลระบบ':key,role:key===ADMIN_KEY?'admin':'member'};
+  try{localStorage.setItem('cc_session',JSON.stringify({key,exp:Date.now()+12*3600*1000}))}catch(e){}}
+async function authSetupAdmin(pin){
+  const O=getOwners();if(O.pins[ADMIN_KEY])return {ok:false,msg:'มีรหัสผู้ดูแลระบบอยู่แล้ว'};
+  if(!pinOk(pin))return {ok:false,msg:'รหัสต้องเป็นตัวเลข 4–6 หลัก'};
+  O.salt=O.salt||newSalt();O.pins[ADMIN_KEY]=hashPin(ADMIN_KEY,pin,O.salt);O.ua=new Date().toISOString();
+  setOwners(O);setUser(ADMIN_KEY);enter();return {ok:true}}
+function authSetPin(key,pin){
+  if(!isAdmin())return {ok:false,msg:'เฉพาะผู้ดูแลระบบ'};if(!pinOk(pin))return {ok:false,msg:'รหัสต้องเป็นตัวเลข 4–6 หลัก'};
+  const O=getOwners();if(key!==ADMIN_KEY&&!O.members.includes(key))return {ok:false,msg:'ไม่พบชื่อนี้'};
+  O.salt=O.salt||newSalt();O.pins[key]=hashPin(key,pin,O.salt);O.ua=new Date().toISOString();setOwners(O);return {ok:true}}
+function authLogin(key,pin){
+  const L=lsGet('cc_lock','{}');
+  if(L.until&&L.until>Date.now())return {ok:false,msg:'ใส่รหัสผิดหลายครั้ง รอ '+Math.ceil((L.until-Date.now())/1000)+' วินาที'};
+  const O=getOwners();const hh=O.pins[key];
+  if(!hh)return {ok:false,msg:'ยังไม่ได้ตั้งรหัสของคนนี้ — ให้ผู้ดูแลระบบตั้งให้'};
+  if(hashPin(key,pin,O.salt)!==hh){const n=(L.n||0)+1;const nl=n>=5?{n:0,until:Date.now()+60000}:{n};
+    try{localStorage.setItem('cc_lock',JSON.stringify(nl))}catch(e){}
+    return {ok:false,msg:n>=5?'ใส่รหัสผิด 5 ครั้ง ล็อก 1 นาที':'รหัสไม่ถูกต้อง (ผิด '+n+'/5 ครั้ง)'}}
+  try{localStorage.removeItem('cc_lock');localStorage.setItem('cc_last',key)}catch(e){}
+  setUser(key);enter();return {ok:true}}
+function logout(){AUTH.user=null;try{localStorage.removeItem('cc_session')}catch(e){}
+  document.body.classList.remove('authed','role-member');clearTimeout(window._idleT);startAuth()}
+let _idleT;
+function startIdle(){const reset=()=>{clearTimeout(window._idleT);window._idleT=setTimeout(()=>{if(AUTH.user){showToast('หมดเวลา — ออกจากระบบอัตโนมัติ');logout()}},15*60*1000)};
+  if(!window._idleBound){['pointerdown','keydown','scroll','touchstart'].forEach(ev=>document.addEventListener(ev,()=>{if(AUTH.user)reset()},{passive:true}));window._idleBound=true}
+  reset()}
+function applyPerms(){
+  const u=AUTH.user;
+  SECTIONS.forEach((s,si)=>{
+    const ok=canTick(si),body=$g('sb-'+si);if(!body)return;
+    const card=body.closest('.sec-card');if(card)card.classList.toggle('locked-card',!ok);
+    s.items.forEach((_,ii)=>{const k=si+'-'+ii;const n=$g('note-'+k);if(n)n.readOnly=!ok;const f=$g('uinp-'+k);if(f)f.disabled=!ok});
+    const chip=$g('own-'+si);if(chip)chip.classList.toggle('mine',!!(u&&u.role==='member'&&ok))})}
+function enter(){
+  const g=$g('gate');if(g)g.remove();
+  document.body.classList.add('authed');document.body.classList.toggle('role-member',AUTH.user.role==='member');
+  let c=$g('user-chip');if(!c){c=document.createElement('button');c.id='user-chip';c.type='button';c.onclick=()=>{if(confirm('ออกจากระบบ?'))logout()};
+    const nav=document.querySelector('.navbar');nav.insertBefore(c,$g('btn-set')||null)}
+  c.textContent='👤 '+AUTH.user.name+' ⎋';c.setAttribute('aria-label','ออกจากระบบ');
+  applyPerms();
+  if(AUTH.user.role==='member'){SECTIONS.forEach((s,si)=>{const b=$g('sb-'+si),ch=$g('sch-'+si);if(!b)return;const open=canTick(si);b.style.display=open?'block':'none';if(ch)ch.style.transform=open?'rotate(180deg)':''})}
+  else{SECTIONS.forEach((s,si)=>{const b=$g('sb-'+si),ch=$g('sch-'+si);if(b)b.style.display='block';if(ch)ch.style.transform='rotate(180deg)'})}
+  updateStats();startIdle();syncCloud();window.scrollTo(0,0)}
+async function fetchSettingsRow(){
+  const ctl=typeof AbortController!=='undefined'?new AbortController():null;const t=setTimeout(()=>ctl&&ctl.abort(),5000);
+  try{const r=await fetch(SB_URL+'/rest/v1/audits?select=data,updated_at&id=eq.1',{headers:sbH(),signal:ctl?ctl.signal:undefined});
+    if(!r.ok)throw new Error('http '+r.status);const j=await r.json();return j[0]||null}finally{clearTimeout(t)}}
+function renderGate(mode){
+  let g=$g('gate');if(!g){g=document.createElement('div');g.id='gate';document.body.appendChild(g)}
+  const O=getOwners();const logo=(document.querySelector('.nav-logo img')||{}).src||'';
+  const last=(function(){try{return localStorage.getItem('cc_last')}catch(e){return null}})();
+  const people=[{k:ADMIN_KEY,l:'ผู้ดูแลระบบ'}].concat(O.members.map(n=>({k:n,l:n})));
+  let sel=people.some(p=>p.k===last)?last:people[1]?people[1].k:ADMIN_KEY;
+  let inner='';
+  if(mode==='loading')inner='<div class="gate-sub">กำลังตรวจสอบ…</div>';
+  else if(mode==='offline')inner='<div class="gate-sub">ต้องออนไลน์เพื่อเข้าใช้งานครั้งแรกบนเครื่องนี้</div><button class="gate-btn" id="g-retry" type="button">ลองอีกครั้ง</button>';
+  else if(mode==='setup')inner='<div class="gate-h">ตั้งรหัส PIN ผู้ดูแลระบบ</div><div class="gate-sub">สำหรับเจ้าของระบบ · ตัวเลข 4–6 หลัก</div><input id="g-pin" class="gate-pin" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="6" placeholder="••••" autocomplete="new-password"><input id="g-pin2" class="gate-pin" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="6" placeholder="ยืนยันรหัสอีกครั้ง" autocomplete="new-password"><div id="g-err" class="gate-err"></div><button class="gate-btn" id="g-ok" type="button">ตั้งรหัสและเข้าสู่ระบบ</button>';
+  else inner='<div class="gate-h">เข้าสู่ระบบ</div><div class="gate-sub">เลือกชื่อของคุณแล้วใส่รหัส PIN</div><div class="gate-who">'+people.map(p=>'<button type="button" class="gate-chip'+(p.k===sel?' on':'')+'" data-k="'+escH(p.k)+'">'+(p.k===ADMIN_KEY?'🔑 ':'👤 ')+escH(p.l)+'</button>').join('')+'</div><input id="g-pin" class="gate-pin" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="6" placeholder="••••" autocomplete="current-password"><div id="g-err" class="gate-err"></div><button class="gate-btn" id="g-ok" type="button">เข้าสู่ระบบ</button>';
+  g.innerHTML='<div class="gate-box">'+(logo?'<img class="gate-logo" src="'+logo+'" alt="SAO CAFE">':'')+inner+'</div>';
+  const err=m=>{const e=$g('g-err');if(e)e.textContent=m||''};
+  const rt=$g('g-retry');if(rt)rt.onclick=startAuth;
+  g.querySelectorAll('.gate-chip').forEach(b=>b.onclick=()=>{sel=b.dataset.k;g.querySelectorAll('.gate-chip').forEach(x=>x.classList.toggle('on',x===b));err('');const p=$g('g-pin');if(p){p.value='';p.focus()}});
+  const ok=$g('g-ok'),pin=$g('g-pin');
+  if(ok&&mode==='setup'){const go=async()=>{const a=pin.value,b=$g('g-pin2').value;if(!pinOk(a))return err('รหัสต้องเป็นตัวเลข 4–6 หลัก');if(a!==b)return err('รหัสสองช่องไม่ตรงกัน');const r=await authSetupAdmin(a);if(!r.ok)err(r.msg)};ok.onclick=go;$g('g-pin2').addEventListener('keydown',e=>{if(e.key==='Enter')go()})}
+  else if(ok){const go=()=>{const r=authLogin(sel,pin.value);if(!r.ok){err(r.msg);pin.value='';pin.focus()}};ok.onclick=go;pin.addEventListener('keydown',e=>{if(e.key==='Enter')go()});setTimeout(()=>pin.focus(),50)}
+}
+async function startAuth(){
+  const sess=lsGet('cc_session','null');
+  if(sessionOK(sess)&&!AUTH.user){setUser(sess.key);enter();return}
+  renderGate('loading');let cloudOK=false;
+  try{const row=await fetchSettingsRow();cloudOK=true;
+    if(row&&row.data&&row.data.settings){const d=row.data,L=getOwners();
+      if(!L.pins[ADMIN_KEY]||(Date.parse(d.ua||'')||0)>(Date.parse(L.ua||'')||0))setOwners({members:d.members||OWN_DEF.members,map:d.map||{},pins:d.pins||{},salt:d.salt||'',ua:d.ua},true)}
+  }catch(e){}
+  const O=getOwners();
+  if(!O.pins[ADMIN_KEY])renderGate(cloudOK?'setup':'offline');else renderGate('login')}
+// permission wrappers
+(function(){
+  const deny=(si)=>{const n=ownerOf(SECTIONS[si].title);showToast(n?'🔒 หมวดนี้เป็นของ '+n+' — ติ๊กได้เฉพาะผู้ดูแลหมวดนั้น':'🔒 หมวดนี้ยังไม่ได้กำหนดผู้ดูแล — เฉพาะผู้ดูแลระบบติ๊กได้')};
+  const _sv=setVal;setVal=function(si,ii,v){if(!canTick(si)){deny(si);return}_sv(si,ii,v)};
+  const _ae=addEvid;addEvid=function(k,inp){const si=+k.split('-')[0];if(!canTick(si)){inp.value='';deny(si);return}_ae(k,inp)};
+  const _ed=editRecord;editRecord=function(i){if(!isAdmin()){showToast('🔒 เฉพาะผู้ดูแลระบบ');return}_ed(i)};
+  const _dl=deleteRecord;deleteRecord=function(i){if(!isAdmin()){showToast('🔒 เฉพาะผู้ดูแลระบบ');return}_dl(i)};
+  const _im=importHist;importHist=function(inp){if(!isAdmin()){showToast('🔒 เฉพาะผู้ดูแลระบบ');inp.value='';return}_im(inp)};
+  const _rs=handleReset;handleReset=function(){if(!isAdmin()){showToast('🔒 เฉพาะผู้ดูแลระบบ');return}_rs()};
+  const _os=openSettings;openSettings=function(){if(!isAdmin()){showToast('🔒 เฉพาะผู้ดูแลระบบ');return}_os()};
+  const _jn=window.jumpNext;window.jumpNext=function(){
+    if(isAdmin())return _jn();
+    for(let si=0;si<SECTIONS.length;si++){if(!canTick(si))continue;for(let ii=0;ii<SECTIONS[si].items.length;ii++){if(state[si+'-'+ii].val===null){jumpTo(si,ii);return true}}}
+    return false};
+  const _hs=handleSave;handleSave=function(){
+    if(!AUTH.user){showToast('กรุณาเข้าสู่ระบบก่อน');return}
+    const rem={};SECTIONS.forEach((s,si)=>s.items.forEach((_,ii)=>{if(state[si+'-'+ii].val===null){const n=ownerOf(s.title)||'ยังไม่กำหนด';rem[n]=(rem[n]||0)+1}}));
+    const tot=Object.values(rem).reduce((a,b)=>a+b,0);
+    if(tot>0){showToast('ยังเหลือ '+Object.entries(rem).map(e=>e[0]+' '+e[1]).join(' · ')+' ข้อ');window.jumpNext();return}
+    _hs()};
+  const _us=updateStats;updateStats=function(){_us();if(!AUTH.user)return;applyPerms();
+    if(AUTH.user.role==='member'){let mine=0,done=0;SECTIONS.forEach((s,si)=>{if(!canTick(si))return;s.items.forEach((_,ii)=>{mine++;if(state[si+'-'+ii].val!==null)done++})});
+      const t=$g('qtxt'),n=$g('qnext'),f=$g('qfill');
+      if(t)t.textContent=mine?(mine-done>0?'ของ '+AUTH.user.name+': '+done+'/'+mine+' · เหลือ '+(mine-done):'ของ '+AUTH.user.name+' ครบ '+mine+'/'+mine+' ✓'):'ยังไม่มีหมวดที่กำหนดให้คุณ';
+      if(f)f.style.width=(mine?Math.round(done/mine*100):0)+'%';
+      if(n){n.disabled=!mine||mine===done;n.textContent=(mine&&mine>done)?'ถัดไป ↓':'ครบแล้ว'}}};
+})();
+startAuth();
+
 
 
 ['f-branch','f-code','f-date','f-auditor','f-manager','f-round'].forEach(id=>{const e=document.getElementById(id);if(e)e.addEventListener('input',autoSave)});
