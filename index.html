@@ -485,6 +485,9 @@ html.has-bg #gate{background:linear-gradient(rgba(8,3,1,var(--app-dim,0)),rgba(8
 .plan-b{margin:10px 0 2px;padding:8px 10px;border-radius:14px;border:1px solid rgba(255,255,255,.08)}
 .plan-b.now{border-color:#ff8a3d;background:rgba(255,138,61,.08)}
 .plan-t{font-size:13px;color:#ffb27a}.plan-t b{color:#f3e9e0;margin-left:4px}
+.plan-send{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin:6px 0 4px;padding-top:6px;border-top:1px dashed rgba(255,255,255,.12)}
+.plan-send button{min-height:44px;padding:0 14px;border-radius:999px;border:0;background:linear-gradient(180deg,#3fcf72,#1f9a4d);color:#fff;font:700 13px inherit;font-family:inherit;cursor:pointer}
+.plan-send label{display:flex;align-items:center;gap:6px;font-size:13px;min-height:44px}
 </style>
 </head>
 <body>
@@ -2090,23 +2093,45 @@ const PLAN=[
  {t:'14:00',e:'14:30',h:'ตรวจวัตถุดิบ/สต็อก + การตลาด',d:['เช็กวันหมดอายุ การเก็บ อุณหภูมิตู้เย็น/ตู้แช่','เทียบสต็อกจริงกับระบบ (ถ้ามี)','ตรวจป้าย โปรโมชัน การตลาดหน้าร้าน']},
  {t:'14:30',e:'14:45',h:'ทำความสะอาดหลังงาน + สรุปกับผู้จัดการ',d:['ดูดฝุ่น/เก็บกวาดบริเวณที่ทำงานช่าง','สรุปผลตรวจและข้อที่ต้องแก้กับผู้จัดการสาขา','ถ่ายรูปหลักฐานข้อที่ไม่ผ่านที่ยังไม่ได้ถ่าย']},
  {t:'14:45',e:'15:00',h:'บันทึกใบตรวจ + รายงานลงกลุ่ม + เก็บของ',d:['ตรวจว่ากรอกครบทุกข้อ แล้วกด บันทึกผลการตรวจ','ส่งสรุปผลและรูปลงกลุ่ม','เก็บอุปกรณ์ทั้งหมดตามรายการ นับครบก่อนออก']}];
-function planGet(){const p=lsGet('cc_plan','null');return p&&p.d?p:{d:{}}}
+function planGet(){const p=lsGet('cc_plan','null');const r=p&&p.d?p:{d:{}};r.s=r.s||{};return r}
+function planSave(q){try{localStorage.setItem('cc_plan',JSON.stringify(q))}catch(x){}}
+function planReport(bi){
+  const b=PLAN[bi],p=planGet();const v=id=>{const e=document.getElementById(id);return e&&e.value?e.value:'-'};
+  const dn=b.d.filter((_,di)=>p.d[bi+'-'+di]).length;
+  const q=document.getElementById('qtxt');
+  const L=['📋 รายงานตามแผนงานวัน — ตรวจสาขาชาวคาเฟ่ พัทยา','บล็อก '+(bi+1)+'/'+PLAN.length+': '+b.t+'–'+b.e+' '+b.h,
+   'ความคืบหน้าบล็อก: '+dn+'/'+b.d.length+(dn===b.d.length?' ✅ เสร็จ':' ⏳ กำลังดำเนินการ'),''];
+  b.d.forEach((x,di)=>L.push((p.d[bi+'-'+di]?'✅ ':'⬜ ')+x));
+  L.push('','สาขา: '+v('f-branch')+' · ผู้ตรวจ: '+v('f-auditor'),'ที่อยู่: '+PLAN_ADDR);
+  if(q&&q.textContent.trim())L.push('ใบตรวจ: '+q.textContent.trim());
+  L.push('ผู้รายงาน: '+(AUTH.user?AUTH.user.name:'-'),'เวลา: '+new Date().toLocaleString('th-TH'));
+  return L.join('\n')}
+async function planSend(bi){const t=planReport(bi);
+  try{if(navigator.share){await navigator.share({text:t});return true}}catch(e){if(e&&e.name==='AbortError')return false}
+  try{await navigator.clipboard.writeText(t);showToast('คัดลอกแล้ว กำลังเปิด LINE…')}catch(e){}
+  window.open('https://line.me/R/msg/text/?'+encodeURIComponent(t),'_blank');return true}
 function planNow(){const n=new Date(),m=n.getHours()*60+n.getMinutes();
   return PLAN.findIndex(b=>{const a=b.t.split(':'),z=b.e.split(':');return m>=+a[0]*60+ +a[1]&&m<+z[0]*60+ +z[1]})}
 function renderPlan(){
   let c=document.getElementById('plan-card');
   if(!c){c=document.createElement('div');c.id='plan-card';const sc=document.getElementById('sec-container');sc.parentNode.insertBefore(c,sc)}
   const p=planGet();let tot=0,dn=0;PLAN.forEach((b,bi)=>b.d.forEach((_,di)=>{tot++;if(p.d[bi+'-'+di])dn++}));
-  const now=planNow();c.className='prep-card plan-card';
+  const now=planNow();const sent=PLAN.filter((_,bi)=>p.s[bi]).length;c.className='prep-card plan-card';
   c.innerHTML='<div class="prep-h"><b>🗓️ แผนงานวันตรวจ · สาขาพัทยา</b><span class="prep-badge '+(dn===tot?'ok':'no')+'">'+dn+'/'+tot+'</span></div>'+
+   '<div class="prep-steps"><span class="'+(sent===PLAN.length?'d':'')+'">📤 ส่งกลุ่มแล้ว '+sent+'/'+PLAN.length+' ช่วง</span></div>'+
+   '<div class="prep-sub">ทุกช่วงของแผน ต้องกด 📤 ส่งรายงานลงกลุ่ม LINE แล้วติ๊ก "ส่งแล้ว"</div>'+
    '<div class="prep-sub">ออกเดินทาง 08:00 · ถึงสาขา ~10:30 · งานหน้างานถึง 15:00 · ติ๊กเมื่อทำเสร็จแต่ละข้อ'+(now>=0?' · <b style="color:#ffb27a">ตอนนี้: '+PLAN[now].t+' '+escH(PLAN[now].h)+'</b>':'')+'</div>'+
    '<div class="plan-addr">📍 '+escH(PLAN_ADDR)+'</div><a class="plan-map" href="'+PLAN_MAP+'" target="_blank" rel="noopener">📍 เปิดแผนที่ไปสาขาที่ตรวจ</a>'+'<details class="prep-det"><summary>ดูแผนทั้งวัน</summary>'+
    PLAN.map((b,bi)=>'<div class="plan-b'+(bi===now?' now':'')+'"><div class="plan-t">'+b.t+' – '+b.e+' <b>'+escH(b.h)+'</b></div>'+
-    b.d.map((x,di)=>'<label class="prep-it"><input type="checkbox" data-pl="'+bi+'-'+di+'"'+(p.d[bi+'-'+di]?' checked':'')+'><span>'+escH(x)+'</span></label>').join('')+'</div>').join('')+
+    b.d.map((x,di)=>'<label class="prep-it"><input type="checkbox" data-pl="'+bi+'-'+di+'"'+(p.d[bi+'-'+di]?' checked':'')+'><span>'+escH(x)+'</span></label>').join('')+
+    '<div class="plan-send"><button type="button" data-ps="'+bi+'">📤 ส่งรายงานลง LINE กลุ่ม</button><label><input type="checkbox" data-pc="'+bi+'"'+(p.s[bi]?' checked':'')+'><span>ส่งแล้ว'+(p.s[bi]?' <small>('+new Date(p.s[bi]).toLocaleTimeString('th-TH',{hour:'2-digit',minute:'2-digit'})+')</small>':'')+'</span></label></div></div>').join('')+
    '<div class="set-note" style="margin:8px 0">หมายเหตุ: เวลาออกเดินทางเป็นค่าประมาณจากกรุงเทพฯ ปรับได้ตามที่พักและสภาพการจราจร</div>'+
    '<button type="button" id="plan-rst" class="prep-rst">↺ ล้างติ๊กแผนงาน</button></details>';
   c.querySelectorAll('[data-pl]').forEach(e=>e.onchange=()=>{if(!AUTH.user)return;const q=planGet();q.d[e.dataset.pl]=e.checked?1:0;try{localStorage.setItem('cc_plan',JSON.stringify(q))}catch(x){}renderPlan();const d=document.querySelector('#plan-card details');if(d)d.open=true});
-  c.querySelector('#plan-rst').onclick=()=>{if(!confirm('ล้างติ๊กแผนงานทั้งหมด?'))return;try{localStorage.setItem('cc_plan',JSON.stringify({d:{}}))}catch(x){}renderPlan()}}
+  c.querySelectorAll('[data-ps]').forEach(b=>b.onclick=async()=>{if(!AUTH.user)return;const bi=+b.dataset.ps;const ok=await planSend(bi);
+    if(ok&&confirm('ส่งรายงานช่วงนี้ลงกลุ่มแล้วใช่ไหม? (กดตกลงเพื่อทำเครื่องหมาย "ส่งแล้ว")')){const q=planGet();q.s[bi]=new Date().toISOString();planSave(q);renderPlan();const d=document.querySelector('#plan-card details');if(d)d.open=true}});
+  c.querySelectorAll('[data-pc]').forEach(e=>e.onchange=()=>{if(!AUTH.user)return;const q=planGet();if(e.checked)q.s[e.dataset.pc]=new Date().toISOString();else delete q.s[e.dataset.pc];planSave(q);renderPlan();const d=document.querySelector('#plan-card details');if(d)d.open=true});
+  c.querySelector('#plan-rst').onclick=()=>{if(!confirm('ล้างติ๊กและสถานะส่งกลุ่มทั้งหมด?'))return;try{localStorage.setItem('cc_plan',JSON.stringify({d:{}}))}catch(x){}renderPlan()}}
 renderPlan();setInterval(()=>{const d=document.querySelector('#plan-card details');if(d&&!d.open)renderPlan()},300000);
 
 // ===== BACKGROUND: พื้นหลังแอป (ตั้งค่าได้ แชร์ทุกเครื่อง) =====
