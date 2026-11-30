@@ -2058,40 +2058,42 @@ function wrapTh(ctx,text,maxW,maxLines){const out=[];let line='';const comb=/[�
   if(line&&out.length<maxLines)out.push(line);return out}
 function loadImg(src){return new Promise(r=>{const i=new Image();i.onload=()=>r(i);i.onerror=()=>r(null);i.src=src})}
 async function makeReportPng(title,meta,all){
-  const W=1080,P=36,PW=340,PHH=255,F='"Sarabun","Noto Sans Thai","Tahoma",sans-serif';
+  const W=1080,P=32,G=14,COLS=3,CW=Math.floor((W-2*P-(COLS-1)*G)/COLS),IH=Math.round(CW*0.72),F='"Sarabun","Noto Sans Thai","Tahoma",sans-serif';
   const cv=document.createElement('canvas');cv.width=W;let x=cv.getContext('2d');
-  x.font='700 38px '+F;const tl=wrapTh(x,title,W-2*P,2);
-  x.font='26px '+F;const ml=[];meta.forEach(m=>wrapTh(x,m,W-2*P,2).forEach(l=>ml.push(l)));
-  const HH=P+tl.length*50+ml.length*36+P;
-  // build rows
-  const rows=[];let lastG=null;
-  all.forEach(e=>{if(e.g&&e.g!==lastG){rows.push({k:'g',t:e.g});lastG=e.g}
-    x.font='700 28px '+F;
-    if(e.src){const ls=wrapTh(x,(e.ok?'✅ ':'⬜ ')+e.text,W-2*P-PW-36,5);rows.push({k:'p',e,ls,h:PHH+18})}
-    else{const ls=wrapTh(x,(e.ok?'✅ ':'⬜ ')+e.text,W-2*P-24,2);rows.push({k:'t',e,ls,h:ls.length*36+14})}});
-  let H=HH+16;rows.forEach(r=>{H+=r.k==='g'?58:r.h});
-  cv.height=H+P+30;x=cv.getContext('2d');
+  x.font='700 34px '+F;const tl=wrapTh(x,title,W-2*P,2);
+  x.font='23px '+F;const ml=[];meta.forEach(m=>wrapTh(x,m,W-2*P,2).forEach(l=>ml.push(l)));
+  const HH=22+tl.length*44+ml.length*31+18;
+  const ph=all.filter(e=>e.src),tx=all.filter(e=>!e.src);
+  x.font='600 23px '+F;
+  const pcap=ph.map(e=>wrapTh(x,(e.ok?'✅ ':'⬜ ')+e.text,CW-20,2));
+  const prow=Math.ceil(ph.length/COLS),CAPH=70,CH=IH+CAPH;
+  // text rows (2 columns) grouped
+  const TC=2,TW=Math.floor((W-2*P-G)/TC);x.font='22px '+F;
+  const trs=[];let lg=null,buf=[];
+  const flush=()=>{for(let i=0;i<buf.length;i+=TC){const r=buf.slice(i,i+TC);trs.push({k:'r',r,h:Math.max(...r.map(z=>z.ls.length))*29+8})}buf=[]};
+  tx.forEach(e=>{if(e.g&&e.g!==lg){flush();trs.push({k:'g',t:e.g,h:42});lg=e.g}buf.push({e,ls:wrapTh(x,(e.ok?'✅ ':'⬜ ')+e.text,TW-16,2)})});flush();
+  const phH=ph.length?(38+prow*(CH+G)):0,txH=trs.reduce((a,r)=>a+r.h,0)+(trs.length?(ph.length?40:8):0);
+  cv.height=HH+16+phH+txH+46;x=cv.getContext('2d');
   x.fillStyle='#160a04';x.fillRect(0,0,W,cv.height);
   const gr=x.createLinearGradient(0,0,W,HH);gr.addColorStop(0,'#E8540C');gr.addColorStop(1,'#7a2c08');x.fillStyle=gr;x.fillRect(0,0,W,HH);
-  x.fillStyle='#fff';x.textBaseline='top';x.font='700 38px '+F;let y=P;tl.forEach(l=>{x.fillText(l,P,y);y+=50});
-  x.font='26px '+F;x.fillStyle='#ffe9d8';ml.forEach(l=>{x.fillText(l,P,y);y+=36});
+  x.fillStyle='#fff';x.textBaseline='top';x.font='700 34px '+F;let y=22;tl.forEach(l=>{x.fillText(l,P,y);y+=44});
+  x.font='23px '+F;x.fillStyle='#ffe9d8';ml.forEach(l=>{x.fillText(l,P,y);y+=31});
   y=HH+16;
-  for(const r of rows){
-    if(r.k==='g'){x.fillStyle='#2b1a10';x.fillRect(P,y+4,W-2*P,46);x.fillStyle='#ffb27a';x.font='700 28px '+F;x.fillText(r.t,P+14,y+10);y+=58;continue}
-    const e=r.e;
-    if(r.k==='p'){
-      x.fillStyle='#2b1a10';x.fillRect(P,y,W-2*P,PHH+12);
-      const im=await loadImg(e.src);
-      x.save();x.beginPath();x.rect(P+6,y+6,PW,PHH);x.clip();
-      if(im){const k=Math.max(PW/im.width,PHH/im.height),w=im.width*k,h=im.height*k;x.drawImage(im,P+6+(PW-w)/2,y+6+(PHH-h)/2,w,h)}
-      x.restore();
-      x.fillStyle=e.ok?'#2fb866':'#b54a2a';x.fillRect(P+6+PW,y+6,6,PHH);
-      x.fillStyle='#fff';x.font='700 28px '+F;r.ls.forEach((l,li)=>x.fillText(l,P+PW+28,y+18+li*38));
-    }else{
-      x.fillStyle=e.ok?'#d7f5e1':'#ffb9a3';x.font='26px '+F;r.ls.forEach((l,li)=>x.fillText(l,P+12,y+4+li*36));
-    }
-    y+=r.h}
-  x.fillStyle='#a58f80';x.font='22px '+F;x.fillText('สร้างโดยแอปใบตรวจสาขา SAO CAFE · '+new Date().toLocaleString('th-TH'),P,cv.height-P-6);
+  if(ph.length){x.fillStyle='#ffb27a';x.font='700 24px '+F;x.fillText('📷 รายการที่ถ่ายรูป ('+ph.length+')',P,y+2);y+=38;
+    const imgs=await Promise.all(ph.map(e=>loadImg(e.src)));
+    ph.forEach((e,i)=>{const cx=P+(i%COLS)*(CW+G),cy=y+Math.floor(i/COLS)*(CH+G);
+      x.save();x.beginPath();x.roundRect?x.roundRect(cx,cy,CW,CH,14):x.rect(cx,cy,CW,CH);x.clip();
+      x.fillStyle='#2b1a10';x.fillRect(cx,cy,CW,CH);
+      const im=imgs[i];if(im){x.save();x.beginPath();x.rect(cx,cy,CW,IH);x.clip();const k=Math.max(CW/im.width,IH/im.height),w=im.width*k,h=im.height*k;x.drawImage(im,cx+(CW-w)/2,cy+(IH-h)/2,w,h);x.restore()}
+      x.fillStyle=e.ok?'#2fb866':'#b54a2a';x.fillRect(cx,cy+IH,CW,5);
+      x.fillStyle='#fff';x.font='600 23px '+F;pcap[i].forEach((l,li)=>x.fillText(l,cx+10,cy+IH+11+li*29));
+      x.restore()});
+    y+=prow*(CH+G)}
+  if(trs.length){y+=ph.length?4:-4;if(ph.length){x.fillStyle='#ffb27a';x.font='700 24px '+F;x.fillText('รายการอื่น',P,y);y+=36}
+    for(const r of trs){
+      if(r.k==='g'){x.fillStyle='#2b1a10';x.fillRect(P,y+2,W-2*P,36);x.fillStyle='#ffb27a';x.font='700 23px '+F;x.fillText(r.t,P+10,y+6);y+=r.h;continue}
+      r.r.forEach((z,ci)=>{const tx0=P+ci*(TW+G)+8;x.fillStyle=z.e.ok?'#d7f5e1':'#ffb9a3';x.font='22px '+F;z.ls.forEach((l,li)=>x.fillText(l,tx0,y+3+li*29))});y+=r.h}}
+  x.fillStyle='#a58f80';x.font='20px '+F;x.fillText('สร้างโดยแอปใบตรวจสาขา SAO CAFE · '+new Date().toLocaleString('th-TH'),P,cv.height-32);
   return new Promise(r=>cv.toBlob(r,'image/png'))}
 async function shareReport(blob,text,fname){
   const file=new File([blob],fname,{type:'image/png'});
