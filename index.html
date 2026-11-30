@@ -529,7 +529,7 @@ const TOTAL=SECTIONS.reduce((a,s)=>a+s.items.length,0);
 let state={},evidences={},history=[];
 
 function init(){
-  state={};evidences={};
+  editingId=null;state={};evidences={};
   SECTIONS.forEach((s,si)=>s.items.forEach((_,ii)=>{
     const k=`${si}-${ii}`;state[k]={val:null,note:''};evidences[k]=[];
   }));
@@ -537,54 +537,78 @@ function init(){
 // ===== CLOUD SYNC (Supabase) =====
 const SB_URL='https://rxomveqknwyeulinipin.supabase.co';
 const SB_KEY='sb_publishable_qBpQN1Ah2SwdjzJwcoSIlA_kH4KE_Bc';
-let editingId=null, syncing=false;
+let editingId=null, syncing=false, syncAgain=false;
+const fullLoaded=new Set();
 function sbH(extra){return Object.assign({apikey:SB_KEY,'Content-Type':'application/json'},extra||{})}
 function lsGet(k,d){try{return JSON.parse(localStorage.getItem(k)||d)}catch(e){return JSON.parse(d)}}
+function pend(){return lsGet('cc_pending','{}')}
+function setPend(o){try{localStorage.setItem('cc_pending',JSON.stringify(o))}catch(e){}}
+function markPend(id,t){const o=pend();o[id]=t;setPend(o)}
+function recISO(r){return r.ua||new Date(r.id).toISOString()}
 function cloudBadge(t,c){const b=document.getElementById('cloud-badge');if(b){b.textContent=t;b.style.color=c||'#DFAF7C'}}
-async function sbList(){const r=await fetch(SB_URL+'/rest/v1/audits?select=id,data&order=id.desc',{headers:sbH()});if(!r.ok)throw new Error('list '+r.status);return r.json()}
-async function sbSave(rec){const r=await fetch(SB_URL+'/rest/v1/audits?on_conflict=id',{method:'POST',headers:sbH({Prefer:'resolution=merge-duplicates,return=minimal'}),body:JSON.stringify({id:rec.id,branch:rec.branch,audit_date:rec.date,pct:rec.pct,data:rec,updated_at:new Date().toISOString()})});if(!r.ok)throw new Error('save '+r.status)}
-async function sbDel(id){const r=await fetch(SB_URL+'/rest/v1/audits?id=eq.'+id,{method:'DELETE',headers:sbH()});if(!r.ok)throw new Error('del '+r.status)}
+async function sbList(){const r=await fetch(SB_URL+'/rest/v1/audits?select=id,updated_at,del:data->>deleted&order=id.desc&limit=2000',{headers:sbH()});if(!r.ok)throw new Error('list '+r.status);return r.json()}
+async function sbGet(id){const r=await fetch(SB_URL+'/rest/v1/audits?select=data&id=eq.'+id,{headers:sbH()});if(!r.ok)throw new Error('get '+r.status);const j=await r.json();return j[0]?j[0].data:null}
+async function sbPut(rec){const r=await fetch(SB_URL+'/rest/v1/audits?on_conflict=id',{method:'POST',headers:sbH({Prefer:'resolution=merge-duplicates,return=minimal'}),body:JSON.stringify({id:rec.id,branch:rec.branch||'',audit_date:rec.date||'',pct:rec.pct||0,data:rec,updated_at:recISO(rec)})});if(!r.ok)throw new Error('save '+r.status)}
 async function syncCloud(manual){
-  if(syncing)return;syncing=true;cloudBadge('☁️ กำลังซิงค์…');
+  if(syncing){syncAgain=true;return}
+  syncing=true;cloudBadge('☁️ กำลังซิงค์…');
   try{
-    // 1) process pending deletes
-    let del=lsGet('cc_deleted','[]');const left=[];
-    for(const id of del){try{await sbDel(id)}catch(e){left.push(id)}}
-    localStorage.setItem('cc_deleted',JSON.stringify(left));
-    // 2) read cloud
     const rows=await sbList();
-    const cloud=new Map(rows.map(x=>[x.id,x.data]));
-    // 3) push local-only records (not deleted)
-    for(const r of history){if(!cloud.has(r.id)&&!left.includes(r.id)){await sbSave(r);cloud.set(r.id,r)}}
-    // 4) merge cloud into local
-    const ids=new Set(history.map(r=>r.id));
-    cloud.forEach((d,id)=>{if(!ids.has(id)&&!left.includes(id))history.push(d)});
-    history=history.filter(r=>!left.includes(r.id));
+    const cloud=new Map(rows.map(x=>[Number(x.id),{t:Date.parse(x.updated_at),del:x.del==='true'}]));
+    const P=pend();
+    for(const id of Object.keys(P)){
+      const nid=Number(id);
+      try{
+        if(P[id]==='d'){const ua=new Date().toISOString();await sbPut({id:nid,deleted:true,ua});cloud.set(nid,{t:Date.parse(ua),del:true})}
+        else{const r=history.find(x=>x.id===nid);if(r&&!r._noimg){await sbPut(r);cloud.set(nid,{t:Date.parse(recISO(r)),del:false})}}
+        delete P[id];
+      }catch(e){}
+    }
+    setPend(P);
+    for(const [id,c] of cloud){
+      if(P[id])continue;
+      const i=history.findIndex(x=>x.id===id);
+      if(c.del){if(i>=0)history.splice(i,1);continue}
+      if(i<0){const d=await sbGet(id);if(d&&!d.deleted){history.push(d);fullLoaded.add(id)}continue}
+      const lt=Date.parse(recISO(history[i]));
+      if(c.t>lt+1000||(history[i]._noimg&&!fullLoaded.has(id))){const d=await sbGet(id);if(d&&!d.deleted)history[i]=d;fullLoaded.add(id)}
+      else if(lt>c.t+1000&&!history[i]._noimg){await sbPut(history[i])}
+    }
+    for(const r of history.slice()){if(!cloud.has(r.id)&&!P[r.id]&&!r._noimg){await sbPut(r)}}
     history.sort((a,b)=>b.id-a.id);
     saveHist();
     const c=document.getElementById('hist-cnt');if(c)c.textContent=history.length;
     try{renderHist()}catch(e){}
-    cloudBadge('☁️ ซิงค์แล้ว '+history.length+' รายการ','#8fe3a8');
+    const left=Object.keys(pend()).length;
+    cloudBadge(left?'⚠️ รอซิงค์ '+left+' รายการ':'☁️ ซิงค์แล้ว '+history.length+' รายการ',left?'#ffd27a':'#8fe3a8');
     if(manual)showToast('☁️ ซิงค์เรียบร้อย '+history.length+' รายการ');
   }catch(e){
-    cloudBadge('⚠️ ออฟไลน์','#ff9a9a');
+    const left=Object.keys(pend()).length;
+    cloudBadge(left?'⚠️ ออฟไลน์ (รอซิงค์ '+left+')':'⚠️ ออฟไลน์','#ff9a9a');
     if(manual)showToast('⚠️ เชื่อมต่อ Supabase ไม่ได้ ('+e.message+')');
   }
   syncing=false;
+  if(syncAgain){syncAgain=false;syncCloud()}
 }
 function deleteRecord(idx){
   const r=history[idx];if(!r||!confirm('ลบรายการนี้? (จะลบจากส่วนกลางด้วย)'))return;
-  history.splice(idx,1);saveHist();renderHist();
+  history.splice(idx,1);markPend(r.id,'d');saveHist();renderHist();
   const c=document.getElementById('hist-cnt');if(c)c.textContent=history.length;
-  sbDel(r.id).catch(()=>{const d=lsGet('cc_deleted','[]');d.push(r.id);localStorage.setItem('cc_deleted',JSON.stringify(d))});
+  syncCloud();
 }
 function compressImg(file){return new Promise(res=>{
   const fr=new FileReader();
   fr.onload=e=>{const im=new Image();
     im.onload=()=>{try{const M=1000,s=Math.min(1,M/Math.max(im.width,im.height));const cv=document.createElement('canvas');cv.width=Math.round(im.width*s);cv.height=Math.round(im.height*s);cv.getContext('2d').drawImage(im,0,0,cv.width,cv.height);res(cv.toDataURL('image/jpeg',0.7))}catch(x){res(e.target.result)}};
     im.onerror=()=>res(e.target.result);im.src=e.target.result};
+  fr.onerror=()=>res(null);
   fr.readAsDataURL(file)})}
+// IndexedDB: เก็บรูปของใบตรวจที่กรอกค้าง (กันรูปหายถ้าปิดหน้า/รีเฟรช)
+function idb(){return new Promise((res,rej)=>{const q=indexedDB.open('cc_db',1);q.onupgradeneeded=()=>q.result.createObjectStore('kv');q.onsuccess=()=>res(q.result);q.onerror=()=>rej(q.error)})}
+async function idbSet(k,v){try{const d=await idb();await new Promise((res,rej)=>{const tx=d.transaction('kv','readwrite');tx.objectStore('kv').put(v,k);tx.oncomplete=res;tx.onerror=rej})}catch(e){}}
+async function idbGet(k){try{const d=await idb();return await new Promise((res,rej)=>{const q=d.transaction('kv').objectStore('kv').get(k);q.onsuccess=()=>res(q.result);q.onerror=rej})}catch(e){return null}}
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)syncCloud()});
+window.addEventListener('online',()=>syncCloud());
 window.addEventListener('load',()=>setTimeout(syncCloud,800));
 setInterval(()=>{if(!document.hidden)syncCloud()},60000);
 // ===== END CLOUD SYNC =====
@@ -603,19 +627,15 @@ function loadHist(){
     localStorage.setItem('cc_hist',JSON.stringify(history));
   }catch(e){history=[]}
 }
+function hasImgs(r){return (r.sections||[]).some(s=>(s.allItems||[]).some(a=>(a.images||[]).length)||(s.fails||[]).some(f=>(f.images||[]).length))}
+function stripRec(r){if(r._noimg||!hasImgs(r))return r;const c=JSON.parse(JSON.stringify(r));c._noimg=true;(c.sections||[]).forEach(s=>{(s.fails||[]).forEach(f=>f.images=[]);(s.allItems||[]).forEach(a=>a.images=[])});return c}
 function saveHist(){
-  try{
-    // Make sure history is saved properly
-    const histJson = JSON.stringify(history);
-    localStorage.setItem('cc_hist', histJson);
-    // Verify it was saved
-    const verify = localStorage.getItem('cc_hist');
-    if(!verify) throw new Error('Save failed');
-    console.log('History saved:', history.length, 'records');
-  }catch(e){
-    console.error('saveHist error:', e);
-    showToast('⚠️ บันทึกประวัติไม่สำเร็จ กรุณาลอง Export ประวัติก่อนครับ');
+  const tries=[()=>history,()=>history.map((r,i)=>i===0?r:stripRec(r)),()=>history.map(stripRec)];
+  for(let t=0;t<tries.length;t++){
+    try{localStorage.setItem('cc_hist',JSON.stringify(tries[t]()));if(t>0)console.warn('saveHist: ใช้โหมดประหยัดพื้นที่');return true}catch(e){}
   }
+  showToast('⚠️ พื้นที่ในเครื่องเต็ม — ข้อมูลอยู่ในส่วนกลาง กรุณา Export สำรองด้วยครับ');
+  return false;
 }
 
 function autoBackup(){
@@ -650,7 +670,7 @@ function buildUI(){
       row.innerHTML=`<div class="chk-no">${no}</div><div class="chk-main"><div class="chk-txt">${item.t}</div> ${(si===4&&ii<6&&MENU_IMGS[ii])?`<div style="margin:5px 0"><img src="${MENU_IMGS[ii]}" style="width:90px;height:90px;object-fit:cover;border-radius:10px;border:2px solid #C9A84C;box-shadow:0 2px 8px rgba(0,0,0,0.15)"></div>`:''} ${(item.img!==undefined)?`<div style="margin:4px 0;display:flex;align-items:center;gap:8px"><img src="${INGR_IMGS[item.img]}" style="width:70px;height:70px;object-fit:cover;border-radius:8px;border:2px solid #2E7D32"><span style="font-size:10px;color:#2E7D32;font-weight:600">${INGR_NAMES[item.img]}</span></div>`:''} ${item.r?`<div class="chk-recipe">📋 ข้อมูล: ${item.r}</div>`:''}</div><div class="chk-btns"><button class="cbtn" id="bp-${k}" onclick="setVal(${si},${ii},'P')">P</button><button class="cbtn" id="bf-${k}" onclick="setVal(${si},${ii},'F')">F</button><button class="cbtn" id="bn-${k}" onclick="setVal(${si},${ii},'NA')">N/A</button></div>`;
       body.appendChild(row);
       const ex=document.createElement('div');ex.className='extra';ex.id=`ex-${k}`;
-      ex.innerHTML=`<textarea class="note-inp" rows="1" placeholder="หมายเหตุ..." id="note-${k}" oninput="state['${k}'].note=this.value"></textarea><div class="upload-zone"><label class="upload-label" for="uinp-${k}">📷 แนบรูปหลักฐาน<span class="ecnt" id="ecnt-${k}"></span></label><input type="file" id="uinp-${k}" accept="image/*" multiple onchange="addEvid('${k}',this)"></div><div class="thumbs" id="thumbs-${k}"></div>`;
+      ex.innerHTML=`<textarea class="note-inp" rows="1" placeholder="หมายเหตุ..." id="note-${k}" oninput="state['${k}'].note=this.value;autoSave()"></textarea><div class="upload-zone"><label class="upload-label" for="uinp-${k}">📷 แนบรูปหลักฐาน<span class="ecnt" id="ecnt-${k}"></span></label><input type="file" id="uinp-${k}" accept="image/*" multiple onchange="addEvid('${k}',this)"></div><div class="thumbs" id="thumbs-${k}"></div>`;
       body.appendChild(ex);no++;
     });
     card.appendChild(body);c.appendChild(card);
@@ -666,8 +686,8 @@ function setVal(si,ii,val){
   updateStats();
   autoSave();
 }
-function addEvid(k,inp){Array.from(inp.files).forEach(async f=>{const d=await compressImg(f);evidences[k].push({name:f.name,data:d});renderThumbs(k);updateEvidCount()});inp.value=''}
-function renderThumbs(k){const c=document.getElementById(`thumbs-${k}`),cnt=document.getElementById(`ecnt-${k}`);if(!c)return;c.innerHTML=evidences[k].map((ev,i)=>`<div class="thumb" onclick="openLightbox('${k}',${i})"><img src="${ev.data}" style="pointer-events:none"><button class="thumb-del" onclick="event.stopPropagation();evidences['${k}'].splice(${i},1);renderThumbs('${k}');updateEvidCount()">✕</button></div>`).join('');if(cnt)cnt.textContent=evidences[k].length>0?` (${evidences[k].length})`:''}
+function addEvid(k,inp){Array.from(inp.files).forEach(async f=>{const d=await compressImg(f);if(!d)return;evidences[k].push({name:f.name,data:d});renderThumbs(k);updateEvidCount();autoSave()});inp.value=''}
+function renderThumbs(k){const c=document.getElementById(`thumbs-${k}`),cnt=document.getElementById(`ecnt-${k}`);if(!c)return;c.innerHTML=evidences[k].map((ev,i)=>`<div class="thumb" onclick="openLightbox('${k}',${i})"><img src="${ev.data}" style="pointer-events:none"><button class="thumb-del" onclick="event.stopPropagation();evidences['${k}'].splice(${i},1);renderThumbs('${k}');updateEvidCount();autoSave()">✕</button></div>`).join('');if(cnt)cnt.textContent=evidences[k].length>0?` (${evidences[k].length})`:''}
 function updateEvidCount(){document.getElementById('cnt-ev').textContent=Object.values(evidences).reduce((a,arr)=>a+arr.length,0)}
 
 function updateStats(){
@@ -690,8 +710,8 @@ function handleSave(){
   let p=0,f=0,n=0;
   const sections=SECTIONS.map((s,si)=>{let sp=0,sf=0,sn=0;const fails=[];const allItems=[];s.items.forEach((item,ii)=>{const k=`${si}-${ii}`,v=state[k].val,note=state[k].note,imgs=(evidences[k]||[]).map(e=>e.data);const itemTxt=item.t||item;if(v==='P'){sp++;allItems.push({item:itemTxt,val:'P',note,images:imgs})}else if(v==='F'){sf++;fails.push({item:itemTxt,note,images:imgs});allItems.push({item:itemTxt,val:'F',note,images:imgs})}else{sn++;allItems.push({item:itemTxt,val:'NA',note,images:imgs})}});p+=sp;f+=sf;n+=sn;return{title:s.title,color:s.color,p:sp,f:sf,n:sn,total:s.items.length,fails,allItems}});
   const pct=Math.round(p/(p+f)*100),totalEvs=Object.values(evidences).reduce((a,arr)=>a+arr.length,0);
-  history=history.filter(x=>x.id!==editingId);history.unshift({id:editingId||Date.now(),branch,code,date,auditor,manager,round,p,f,n,pct,result:pct>=90?'Excellent':pct>=80?'Pass':pct>=70?'Watch':'Fail',sections,evidenceCount:totalEvs});
-  editingId=null;saveHist();sbSave(history[0]).then(()=>cloudBadge('☁️ ซิงค์แล้ว','#8fe3a8')).catch(()=>cloudBadge('⚠️ รอซิงค์','#ff9a9a'));
+  history=history.filter(x=>x.id!==editingId);history.unshift({ua:new Date().toISOString(),id:editingId||Date.now(),branch,code,date,auditor,manager,round,p,f,n,pct,result:pct>=90?'Excellent':pct>=80?'Pass':pct>=70?'Watch':'Fail',sections,evidenceCount:totalEvs});
+  markPend(history[0].id,'s');editingId=null;saveHist();syncCloud();idbSet('draft_ev',null);
   autoBackup();
   localStorage.removeItem('cc_draft');
   showToast(`✅ บันทึก — ${branch} คะแนน ${pct}% (${pct>=80?'PASS':'FAIL'})`);document.getElementById('hist-cnt').textContent=history.length;
@@ -959,7 +979,7 @@ function renderHist(){
   history.forEach((r,idx)=>{
     const tot=r.p+r.f,pBar=tot>0?Math.round(r.p/tot*100):0,fBar=tot>0?Math.round(r.f/tot*100):0;
     const card=document.createElement('div');card.className='hist-card';
-    card.innerHTML=`<div class="hist-top"><div><div class="hist-branch">${r.branch} <span style="font-size:11px;color:#999;font-weight:400">${r.code}</span></div><div class="hist-meta">${r.date} · ผู้ตรวจ: ${r.auditor} · ${r.round}</div><div style="margin-top:5px;display:flex;gap:6px;align-items:center"><span class="rbadge ${r.result==='Excellent'?'rb-excellent':r.result==='Pass'?'rb-pass':r.result==='Watch'?'rb-watch':'rb-fail'}">${r.result}</span>${r.evidenceCount>0?`<span style="font-size:10px;color:#1565C0;background:#E3F2FD;padding:2px 7px;border-radius:10px;font-weight:600">📷 ${r.evidenceCount} รูป</span>`:''}</div></div><div style="text-align:right"><div class="hist-score ${r.result==='PASS'?'pass':'fail'}">${r.pct}%</div><div style="font-size:10px;color:#999">P:${r.p} F:${r.f}</div><button class="del-btn" onclick="exportHistPDF(${idx})" title="Export PDF" style="color:#1565C0">📄</button>
+    card.innerHTML=`<div class="hist-top"><div><div class="hist-branch">${r.branch} <span style="font-size:11px;color:#999;font-weight:400">${r.code}</span></div><div class="hist-meta">${r.date} · ผู้ตรวจ: ${r.auditor} · ${r.round}</div><div style="margin-top:5px;display:flex;gap:6px;align-items:center"><span class="rbadge ${r.result==='Excellent'?'rb-excellent':r.result==='Pass'?'rb-pass':r.result==='Watch'?'rb-watch':'rb-fail'}">${r.result}</span>${r.evidenceCount>0?`<span style="font-size:10px;color:#1565C0;background:#E3F2FD;padding:2px 7px;border-radius:10px;font-weight:600">📷 ${r.evidenceCount} รูป</span>`:''}</div></div><div style="text-align:right"><div class="hist-score ${r.pct>=80?'pass':'fail'}">${r.pct}%</div><div style="font-size:10px;color:#999">P:${r.p} F:${r.f}</div><button class="del-btn" onclick="exportHistPDF(${idx})" title="Export PDF" style="color:#1565C0">📄</button>
           <button class="del-btn" onclick="editRecord(${idx})" title="แก้ไข" style="color:#C9A84C">✏️</button>
           <button class="del-btn" onclick="deleteRecord(${idx})" title="ลบ">🗑</button></div></div><div class="hbar-row"><div style="font-size:10px;color:#2E7D32;min-width:26px">P${r.p}</div><div class="hbar-wrap"><div class="hbar-fill" style="background:#4CAF50;width:${pBar}%"></div></div><div style="font-size:10px;color:#D32F2F;min-width:26px">F${r.f}</div><div class="hbar-wrap"><div class="hbar-fill" style="background:#D32F2F;width:${fBar}%"></div></div></div><div id="hdet-${idx}" style="display:none;margin-top:10px;border-top:1px solid #f5f5f5;padding-top:10px">${r.sections.map(s=>`<div class="det-section"><span>${s.title}</span><span>ผ่าน ${s.p}/${s.total} · ไม่ผ่าน ${s.f}</span></div>`).join('')}${r.sections.some(s=>s.fails&&s.fails.length)?`<div style="margin-top:8px"><b style="font-size:11px;color:#888">รายการที่ไม่ผ่าน</b><div style="margin-top:4px">${r.sections.flatMap(s=>(s.fails||[]).map(f=>`<div class="det-fail">${f.item}${f.note?` (${f.note})`:''}<div class="det-imgs">${(f.images||[]).map(img=>`<img src="${img}">`).join('')}</div></div>`)).join('')}</div></div>`:''}</div><button class="expand-btn" id="ebtn-${idx}" onclick="const d=document.getElementById('hdet-${idx}'),b=document.getElementById('ebtn-${idx}'),o=d.style.display!=='none';d.style.display=o?'none':'block';b.textContent=o?'▼ ดูรายละเอียด':'▲ ซ่อน'">▼ ดูรายละเอียด</button>`;
     el.appendChild(card);
@@ -1168,6 +1188,7 @@ function autoSave(){
     const round=document.getElementById('f-round').value;
     const draft={branch,code,date,auditor,manager,round,state,evidenceCount:Object.values(evidences).reduce((a,arr)=>a+arr.length,0)};
     localStorage.setItem('cc_draft',JSON.stringify(draft));
+    clearTimeout(window._evT);window._evT=setTimeout(()=>idbSet('draft_ev',evidences),800);
   }catch(e){}
 }
 
@@ -1199,6 +1220,7 @@ function loadDraft(){
         }
       });
       updateStats();
+      idbGet('draft_ev').then(ev=>{if(!ev)return;Object.keys(ev).forEach(k=>{if(evidences[k]&&ev[k]&&ev[k].length){evidences[k]=ev[k];renderThumbs(k)}});updateEvidCount()});
       showToast('โหลดข้อมูลที่กรอกค้างไว้แล้วครับ 📋');
     }
   }catch(e){}
@@ -1232,74 +1254,44 @@ function closeLB(){closeIV();}
 function editRecord(idx){
   const r = history[idx];
   if(!r){return;}
-
-  // Load branch info back to form
+  if(r._noimg){showToast('⏳ กำลังโหลดรูปจากส่วนกลาง กรุณาออนไลน์แล้วลองใหม่');syncCloud();return;}
   document.getElementById('f-branch').value = r.branch||'';
   document.getElementById('f-code').value = r.code||'';
   document.getElementById('f-date').value = r.date||'';
   document.getElementById('f-auditor').value = r.auditor||'';
   document.getElementById('f-manager').value = r.manager||'';
   document.getElementById('f-round').value = r.round||'';
-
-  // Reset state
   init();
-
-  // Restore P/F/NA values from sections
-  let globalNo = 0;
-  (r.sections||[]).forEach((sec, si)=>{
-    // rebuild pass items
-    for(let ii=0; ii<sec.total; ii++){
-      const k = si+'-'+ii;
-      // check if this item is in fails
-      const fail = (sec.fails||[]).find(f=> {
-        // match by position
-        return false; // can't match by position easily
-      });
-    }
-  });
-
-  // Better approach - restore by counting P/F per section
-  let siIdx = 0;
-  (r.sections||[]).forEach((sec, si)=>{
-    let failIdx = 0;
-    const fails = sec.fails||[];
-    for(let ii=0; ii<sec.total; ii++){
-      const k = si+'-'+ii;
-      // If this item's text matches a fail item
-      const itemText = SECTIONS[si]&&SECTIONS[si].items[ii]?
-        (SECTIONS[si].items[ii].t||SECTIONS[si].items[ii]):'';
-      const matchFail = fails.find(f=>(f.item||'').includes(itemText.substring(0,20)));
-
-      if(matchFail){
-        state[k] = {val:'F', note: matchFail.note||''};
-        const bf = document.getElementById('bf-'+k);
-        if(bf) bf.className='cbtn f-on';
-        const ex = document.getElementById('ex-'+k);
-        if(ex) ex.style.display='flex';
-        const noteEl = document.getElementById('note-'+k);
-        if(noteEl) noteEl.value = matchFail.note||'';
-      } else if(sec.n > 0 && ii >= (sec.total - sec.n)){
-        // N/A items at end (approximation)
-        state[k] = {val:'NA', note:''};
-        const bn = document.getElementById('bn-'+k);
-        if(bn) bn.className='cbtn n-on';
-      } else {
-        // Pass
-        state[k] = {val:'P', note:''};
-        const bp = document.getElementById('bp-'+k);
-        if(bp) bp.className='cbtn p-on';
+  SECTIONS.forEach((s,si)=>{
+    const rs=(r.sections||[]).find(x=>x.title===s.title);
+    if(!rs)return;
+    const all=rs.allItems||[];
+    s.items.forEach((it,ii)=>{
+      const k=si+'-'+ii, txt=(it.t||it);
+      let v=null,note='',imgs=[];
+      const a=(all.length===s.items.length&&all[ii]&&all[ii].item===txt)?all[ii]:all.find(x=>x.item===txt);
+      if(a){v=a.val||'P';note=a.note||'';imgs=a.images||[];}
+      else if(!all.length){
+        const mf=(rs.fails||[]).find(f=>f.item===txt||(f.item||'').includes(String(txt).substring(0,20)));
+        if(mf){v='F';note=mf.note||'';imgs=mf.images||[];}
+        else if(rs.n>0&&ii>=(rs.total-rs.n)){v='NA';}
+        else v='P';
       }
-    }
+      if(!v)return;
+      state[k]={val:v,note};
+      evidences[k]=imgs.map((d,n)=>({name:'รูป '+(n+1),data:d}));
+      const cls={P:'p-on',F:'f-on',NA:'n-on'}[v], bid={P:'bp',F:'bf',NA:'bn'}[v];
+      const b=document.getElementById(bid+'-'+k);if(b)b.className='cbtn '+cls;
+      const ex=document.getElementById('ex-'+k);if(ex)ex.style.display='flex';
+      const ne=document.getElementById('note-'+k);if(ne)ne.value=note;
+      renderThumbs(k);
+    });
   });
-
-  // Remove old record
   editingId = r.id;
-
-  // Switch to form tab
   switchTab('form');
   updateStats();
   updateEvidCount();
-  showToast('โหลดข้อมูลมาแก้ไขแล้ว ✏️ กรอกเสร็จกด บันทึก อีกครั้ง');
+  showToast('โหลดข้อมูลมาแก้ไขแล้ว ✏️ แก้เสร็จกด บันทึก (จะทับรายการเดิม)');
   window.scrollTo({top:0, behavior:'smooth'});
 }
 
@@ -1468,14 +1460,14 @@ function importHist(inp){
       let added = 0;
       imported.forEach(r=>{
         if(!existingIds.has(r.id)){
-          history.push(r);
+          history.push(r);markPend(r.id,'s');
           added++;
         }
       });
       // Sort by date desc
       history.sort((a,b)=>b.id-a.id);
       saveHist();
-      renderHist();
+      renderHist();syncCloud();
       showToast(`📥 Import เรียบร้อย เพิ่ม ${added} รายการ (มีซ้ำ ${imported.length-added} รายการ)`);
     }catch(e){
       showToast('❌ ไฟล์ไม่ถูกต้อง กรุณาใช้ไฟล์ .json ที่ Export มาเท่านั้น');
@@ -1489,6 +1481,7 @@ function showToast(msg){const t=document.getElementById('toast');t.textContent=m
 
 loadHist();init();buildUI();updateStats();document.getElementById('hist-cnt').textContent=history.length;
 setTimeout(loadDraft,100);
+['f-branch','f-code','f-date','f-auditor','f-manager','f-round'].forEach(id=>{const e=document.getElementById(id);if(e)e.addEventListener('input',autoSave)});
 </script>
 
 <div id="img-viewer-wrap" style="display:none;position:sticky;bottom:0;left:0;right:0;z-index:500;padding:10px;background:rgba(0,0,0,.0)">
