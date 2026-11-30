@@ -504,6 +504,16 @@ html.has-bg #gate{background:linear-gradient(rgba(8,3,1,var(--app-dim,0)),rgba(8
 .ph-b{width:44px;height:44px;border-radius:12px;border:1px solid rgba(255,255,255,.2);background:rgba(255,255,255,.08);display:flex;align-items:center;justify-content:center;font-size:20px;cursor:pointer}
 .ph-t{width:44px;height:44px;object-fit:cover;border-radius:10px;border:2px solid #3fcf72;filter:none!important}
 .prep-g small{font-weight:400;color:#a58f80}
+.bg-tgt{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0}
+.bg-chip{min-height:40px;padding:0 14px;border-radius:999px;border:1px solid rgba(255,255,255,.16);background:rgba(255,255,255,.06);color:#e8d9cc;font:600 13px inherit;font-family:inherit;cursor:pointer}
+.bg-chip.on{background:linear-gradient(180deg,#ff8a3d,#e8540c);color:#fff;border-color:transparent}
+.bg-chip.set:not(.on)::after{content:' ●';color:#ff8a3d;font-size:10px}
+.bg-lib{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:6px 0}
+.bg-li{position:relative;aspect-ratio:3/4;border-radius:12px;border:2px solid rgba(255,255,255,.14);overflow:hidden;background:rgba(255,255,255,.05)}
+.bg-li.on{border-color:#ff8a3d;box-shadow:0 0 0 2px rgba(255,138,61,.35)}
+.bg-li img{width:100%;height:100%;object-fit:cover;filter:none!important;cursor:pointer}
+.bg-li button{position:absolute;top:3px;right:3px;width:26px;height:26px;border-radius:50%;border:0;background:rgba(0,0,0,.7);color:#fff;font-size:12px;cursor:pointer}
+.bg-li.add{display:flex;align-items:center;justify-content:center;font-size:28px;color:#e8d9cc;cursor:pointer;border-style:dashed}
 </style>
 </head>
 <body>
@@ -2207,52 +2217,86 @@ function renderPlan(){
   c.querySelector('#plan-rst').onclick=()=>{if(!confirm('ล้างติ๊กและสถานะส่งกลุ่มทั้งหมด?'))return;try{localStorage.setItem('cc_plan',JSON.stringify({d:{}}))}catch(x){}phClear('plan:').then(renderPlan)}}
 renderPlan();phLoad();setInterval(()=>{const d=document.querySelector('#plan-card details');if(d&&!d.open)renderPlan()},300000);
 
-// ===== BACKGROUND: พื้นหลังแอป (ตั้งค่าได้ แชร์ทุกเครื่อง) =====
+// ===== BACKGROUND: พื้นหลังแอป (คลังรูป + ตั้งแยกได้ทุกส่วน แชร์ทุกเครื่อง) =====
 const BG_PRESETS=[
  {k:'ember',n:'ส้มไฟ',c:'radial-gradient(110% 55% at 85% -8%,rgba(255,110,30,.28),transparent 62%),radial-gradient(90% 50% at -10% 35%,rgba(130,55,12,.4),transparent 60%),linear-gradient(180deg,#1a0b04,#0d0502 70%)'},
  {k:'coffee',n:'กาแฟ',c:'radial-gradient(90% 60% at 20% 0%,rgba(190,130,80,.3),transparent 60%),linear-gradient(180deg,#2a1a10,#0f0805)'},
  {k:'dusk',n:'ม่วงค่ำ',c:'radial-gradient(100% 60% at 80% 0%,rgba(190,80,160,.32),transparent 60%),linear-gradient(180deg,#1d0f2a,#0a0510)'},
  {k:'forest',n:'เขียวป่า',c:'radial-gradient(100% 60% at 15% 0%,rgba(60,170,110,.28),transparent 60%),linear-gradient(180deg,#0f2218,#050d09)'},
  {k:'night',n:'น้ำเงินคืน',c:'radial-gradient(100% 60% at 85% 0%,rgba(60,120,230,.3),transparent 60%),linear-gradient(180deg,#0e1830,#050912)'},
- {k:'mono',n:'ดำเรียบ',c:'linear-gradient(180deg,#151515,#050505)'}];
+ {k:'mono',n:'ดำเรียบ',c:'linear-gradient(180deg,#151515,#050505)'},
+ {k:'gold',n:'ทองอุ่น',c:'radial-gradient(100% 60% at 50% -10%,rgba(230,180,70,.32),transparent 62%),linear-gradient(180deg,#2a2008,#0e0a02)'},
+ {k:'wine',n:'แดงไวน์',c:'radial-gradient(100% 60% at 20% 0%,rgba(200,50,70,.32),transparent 60%),linear-gradient(180deg,#2a0c14,#0e0407)'},
+ {k:'sea',n:'ฟ้าทะเล',c:'radial-gradient(100% 60% at 80% 0%,rgba(40,190,200,.3),transparent 60%),linear-gradient(180deg,#0a2530,#040d12)'},
+ {k:'rose',n:'ชมพูหวาน',c:'radial-gradient(100% 60% at 50% -10%,rgba(240,130,170,.32),transparent 62%),linear-gradient(180deg,#2c1220,#10060c)'},
+ {k:'stone',n:'เทาหิน',c:'radial-gradient(100% 60% at 50% 0%,rgba(160,160,170,.22),transparent 62%),linear-gradient(180deg,#232326,#0b0b0d)'},
+ {k:'sunset',n:'อาทิตย์ตก',c:'linear-gradient(180deg,#2a1030 0%,#7a2c2c 55%,#e8832c 120%)'}];
+const BG_MAX=8;
+const BG_AREAS=[{k:'all',n:'ทุกหน้า'},{k:'login',n:'หน้าล็อกอิน'},{k:'form',n:'กรอก'},{k:'hist',n:'ประวัติ'},{k:'summary',n:'สรุป'}];
+let BG_TGT='all';
+function bgNorm(bg){
+  if(!bg)return null;
+  if(bg.v===2)return bg;
+  const n={v:2,lib:[],use:{}};
+  if(bg.t==='img'&&bg.src){n.lib.push({id:'i1',src:bg.src});n.use.all={t:'img',id:'i1',dim:+bg.dim||0,blur:+bg.blur||0}}
+  else if(bg.t==='preset')n.use.all={t:'preset',k:bg.k};
+  return n}
+function bgArea(){if(document.getElementById('gate'))return 'login';
+  const a=document.querySelector('.ptab.active');const id=a?a.id.replace('tab-',''):'form';return id||'form'}
 function applyBg(){
-  let bg=null;try{bg=getOwners().bg}catch(e){}
+  let bg=null;try{bg=bgNorm(getOwners().bg)}catch(e){}
   const h=document.documentElement;let el=document.getElementById('app-bg');
-  if(!bg){if(el)el.remove();h.classList.remove('has-bg');h.style.removeProperty('--app-bg-img');h.style.removeProperty('--app-dim');return}
+  const cfg=bg&&((bg.use||{})[bgArea()]||(bg.use||{}).all);
+  if(!cfg){if(el)el.remove();const d=document.getElementById('app-bg-dim');if(d)d.remove();h.classList.remove('has-bg');h.style.removeProperty('--app-bg-img');h.style.removeProperty('--app-dim');return}
   if(!el){el=document.createElement('div');el.id='app-bg';el.setAttribute('aria-hidden','true');document.body.insertBefore(el,document.body.firstChild)}
-  let css,dim=0,blur=0;
-  if(bg.t==='img'&&bg.src){css='url("'+bg.src+'") center/cover no-repeat';dim=Math.min(.9,Math.max(0,(+bg.dim||0)/100));blur=Math.min(14,Math.max(0,+bg.blur||0))}
-  else{const p=BG_PRESETS.find(x=>x.k===bg.k)||BG_PRESETS[0];css=p.c}
+  let css,dim=0,blur=0;const im=cfg.t==='img'?(bg.lib||[]).find(x=>x.id===cfg.id):null;
+  if(im){css='url("'+im.src+'") center/cover no-repeat';dim=Math.min(.9,Math.max(0,(+cfg.dim||0)/100));blur=Math.min(14,Math.max(0,+cfg.blur||0))}
+  else{const p=BG_PRESETS.find(x=>x.k===cfg.k)||BG_PRESETS[0];css=p.c}
   el.style.background=css;el.style.filter=blur?'blur('+blur+'px)':'none';el.style.transform=blur?'scale(1.08)':'none';
   h.style.setProperty('--app-bg-img',css);h.style.setProperty('--app-dim',String(dim));
   let dm=document.getElementById('app-bg-dim');if(!dm){dm=document.createElement('div');dm.id='app-bg-dim';dm.setAttribute('aria-hidden','true');el.after(dm)}
   dm.style.background='rgba(8,3,1,'+dim+')';
   h.classList.add('has-bg')}
 function bgSecHtml(O){
-  const bg=O.bg||{};const isImg=bg.t==='img'&&bg.src;const cur=isImg?'img':(bg.k||'ember');
-  return '<div class="set-sub" style="margin-top:14px">🖼️ พื้นหลังแอป (ใช้กับทุกหน้า ทุกเครื่อง)</div><div class="bg-sec">'+
-   '<div class="bg-pre">'+BG_PRESETS.map(p=>'<button type="button" class="bg-sw'+(cur===p.k?' on':'')+'" data-bgp="'+p.k+'" style="background:'+p.c+'" aria-label="'+p.n+'"><span>'+p.n+'</span></button>').join('')+'</div>'+
-   '<div class="bg-act"><label class="bg-up'+(isImg?' on':'')+'">📷 อัปโหลดรูปพื้นหลัง<input type="file" id="bg-file" accept="image/*" hidden></label>'+(bg.t?'<button type="button" id="bg-rst" class="bg-rst">↺ กลับค่าเริ่มต้น</button>':'')+'</div>'+
-   (isImg?'<label class="bg-sl"><span>ความมืด <b id="bg-dv">'+(+bg.dim||0)+'%</b></span><input type="range" id="bg-dim" min="0" max="90" value="'+(+bg.dim||0)+'"></label>'+
-   '<label class="bg-sl"><span>ความเบลอ <b id="bg-bv">'+(+bg.blur||0)+'</b></span><input type="range" id="bg-blur" min="0" max="14" value="'+(+bg.blur||0)+'"></label>':'')+
-   '<div class="set-note" style="margin-top:6px">แนะนำให้ความมืด 40% ขึ้นไป เพื่อให้ตัวหนังสืออ่านง่าย</div></div>'}
+  const bg=bgNorm(O.bg)||{v:2,lib:[],use:{}};const cfg=(bg.use||{})[BG_TGT]||null;const eff=cfg||(bg.use||{}).all||null;
+  const isImg=cfg&&cfg.t==='img'&&(bg.lib||[]).some(x=>x.id===cfg.id);
+  return '<div class="set-sub" style="margin-top:14px">🖼️ พื้นหลังแอป (ตั้งแยกได้ทุกส่วน · แชร์ทุกเครื่อง)</div><div class="bg-sec">'+
+   '<div class="bg-tgt">'+BG_AREAS.map(a=>'<button type="button" class="bg-chip'+(a.k===BG_TGT?' on':'')+((bg.use||{})[a.k]?' set':'')+'" data-bgt="'+a.k+'">'+a.n+'</button>').join('')+'</div>'+
+   '<div class="set-note">กำลังตั้งค่า: <b>'+BG_AREAS.find(a=>a.k===BG_TGT).n+'</b>'+(BG_TGT!=='all'&&!cfg?' · ตอนนี้ใช้ค่า "ทุกหน้า"':'')+'</div>'+
+   '<div class="bg-pre">'+BG_PRESETS.map(p=>'<button type="button" class="bg-sw'+(cfg&&cfg.t==='preset'&&cfg.k===p.k?' on':'')+'" data-bgp="'+p.k+'" style="background:'+p.c+'" aria-label="'+p.n+'"><span>'+p.n+'</span></button>').join('')+'</div>'+
+   '<div class="set-sub" style="margin-top:8px">คลังรูปของคุณ ('+(bg.lib||[]).length+'/'+BG_MAX+') · แตะเพื่อใช้กับ "'+BG_AREAS.find(a=>a.k===BG_TGT).n+'"</div>'+
+   '<div class="bg-lib">'+(bg.lib||[]).map(x=>'<div class="bg-li'+(cfg&&cfg.t==='img'&&cfg.id===x.id?' on':'')+'"><img src="'+x.src+'" data-bgi="'+x.id+'" alt="พื้นหลัง"><button type="button" data-bgd="'+x.id+'" aria-label="ลบรูป">✕</button></div>').join('')+
+   ((bg.lib||[]).length<BG_MAX?'<label class="bg-li add">＋<input type="file" id="bg-file" accept="image/*" multiple hidden></label>':'')+'</div>'+
+   '<div class="bg-act">'+(cfg?'<button type="button" id="bg-rst" class="bg-rst">↺ '+(BG_TGT==='all'?'กลับค่าเริ่มต้น':'ใช้ค่า "ทุกหน้า"')+'</button>':'')+'</div>'+
+   (isImg?'<label class="bg-sl"><span>ความมืด <b id="bg-dv">'+(+cfg.dim||0)+'%</b></span><input type="range" id="bg-dim" min="0" max="90" value="'+(+cfg.dim||0)+'"></label>'+
+   '<label class="bg-sl"><span>ความเบลอ <b id="bg-bv">'+(+cfg.blur||0)+'</b></span><input type="range" id="bg-blur" min="0" max="14" value="'+(+cfg.blur||0)+'"></label>':'')+
+   '<div class="set-note" style="margin-top:6px">แนะนำความมืด 40% ขึ้นไปเพื่อให้ตัวหนังสืออ่านง่าย · ใส่รูปได้ทีละหลายรูป</div></div>'}
 function bgImgFile(file){return new Promise(res=>{const fr=new FileReader();fr.onerror=()=>res(null);
   fr.onload=e=>{const im=new Image();im.onerror=()=>res(null);
-    im.onload=()=>{try{const M=900,k=Math.min(1,M/Math.max(im.width,im.height));const cv=document.createElement('canvas');cv.width=Math.round(im.width*k);cv.height=Math.round(im.height*k);
-      cv.getContext('2d').drawImage(im,0,0,cv.width,cv.height);res(cv.toDataURL('image/jpeg',0.6))}catch(x){res(null)}};im.src=e.target.result};
+    im.onload=()=>{try{const M=800,k=Math.min(1,M/Math.max(im.width,im.height));const cv=document.createElement('canvas');cv.width=Math.round(im.width*k);cv.height=Math.round(im.height*k);
+      cv.getContext('2d').drawImage(im,0,0,cv.width,cv.height);res(cv.toDataURL('image/jpeg',0.55))}catch(x){res(null)}};im.src=e.target.result};
   fr.readAsDataURL(file)})}
 function bgBind(m,save,draw){
-  m.querySelectorAll('[data-bgp]').forEach(b=>b.onclick=()=>{const O=getOwners();O.bg={t:'preset',k:b.dataset.bgp};save(O);draw()});
-  const r=m.querySelector('#bg-rst');if(r)r.onclick=()=>{const O=getOwners();O.bg=null;save(O);draw()};
-  const f=m.querySelector('#bg-file');if(f)f.onchange=async()=>{const file=f.files&&f.files[0];if(!file)return;
-    if(!/^image\//.test(file.type)){showToast('เลือกไฟล์รูปภาพเท่านั้น');return}
-    showToast('กำลังปรับรูป…');const d=await bgImgFile(file);if(!d){showToast('อ่านรูปไม่ได้ ลองรูปอื่น');return}
-    const O=getOwners();O.bg={t:'img',src:d,dim:O.bg&&O.bg.t==='img'?O.bg.dim:50,blur:0};save(O);draw();showToast('✅ ตั้งพื้นหลังแล้ว')};
+  const get=()=>{const O=getOwners();O.bg=bgNorm(O.bg)||{v:2,lib:[],use:{}};O.bg.lib=O.bg.lib||[];O.bg.use=O.bg.use||{};return O};
+  m.querySelectorAll('[data-bgt]').forEach(b=>b.onclick=()=>{BG_TGT=b.dataset.bgt;draw()});
+  m.querySelectorAll('[data-bgp]').forEach(b=>b.onclick=()=>{const O=get();O.bg.use[BG_TGT]={t:'preset',k:b.dataset.bgp};save(O);draw()});
+  m.querySelectorAll('[data-bgi]').forEach(i=>i.onclick=()=>{const O=get();const old=O.bg.use[BG_TGT];O.bg.use[BG_TGT]={t:'img',id:i.dataset.bgi,dim:old&&old.t==='img'?old.dim:50,blur:old&&old.t==='img'?old.blur:0};save(O);draw()});
+  m.querySelectorAll('[data-bgd]').forEach(b=>b.onclick=e=>{e.stopPropagation();if(!confirm('ลบรูปนี้ออกจากคลัง? (ส่วนที่ใช้รูปนี้จะกลับไปใช้ค่าอื่น)'))return;
+    const O=get();const id=b.dataset.bgd;O.bg.lib=O.bg.lib.filter(x=>x.id!==id);Object.keys(O.bg.use).forEach(k=>{if(O.bg.use[k]&&O.bg.use[k].id===id)delete O.bg.use[k]});save(O);draw()});
+  const r=m.querySelector('#bg-rst');if(r)r.onclick=()=>{const O=get();delete O.bg.use[BG_TGT];if(!Object.keys(O.bg.use).length&&!O.bg.lib.length)O.bg=null;save(O);draw()};
+  const f=m.querySelector('#bg-file');if(f)f.onchange=async()=>{const files=[...(f.files||[])].filter(x=>/^image\//.test(x.type));if(!files.length){showToast('เลือกไฟล์รูปภาพเท่านั้น');return}
+    showToast('กำลังปรับรูป…');const O=get();let added=0,last=null;
+    for(const file of files){if(O.bg.lib.length>=BG_MAX){showToast('คลังเต็ม สูงสุด '+BG_MAX+' รูป');break}const d=await bgImgFile(file);if(!d)continue;
+      last={id:'i'+Date.now().toString(36)+added,src:d};O.bg.lib.push(last);added++}
+    if(added){O.bg.use[BG_TGT]={t:'img',id:last.id,dim:50,blur:0};save(O);draw();showToast('✅ เพิ่ม '+added+' รูป และตั้งเป็นพื้นหลัง "'+BG_AREAS.find(a=>a.k===BG_TGT).n+'"')}else showToast('อ่านรูปไม่ได้ ลองรูปอื่น')};
   const live=(id,key,lab)=>{const el=m.querySelector(id);if(!el)return;
-    el.oninput=()=>{const O=getOwners();if(!O.bg)return;O.bg[key]=+el.value;const l=m.querySelector(lab);if(l)l.textContent=el.value+(key==='dim'?'%':'');
+    el.oninput=()=>{const O=get();const c=O.bg.use[BG_TGT];if(!c)return;c[key]=+el.value;const l=m.querySelector(lab);if(l)l.textContent=el.value+(key==='dim'?'%':'');
       try{localStorage.setItem('cc_owners',JSON.stringify(O))}catch(e){}applyBg()};
-    el.onchange=()=>{const O=getOwners();O.bg[key]=+el.value;save(O)}};
+    el.onchange=()=>{const O=get();const c=O.bg.use[BG_TGT];if(c){c[key]=+el.value;save(O)}}};
   live('#bg-dim','dim','#bg-dv');live('#bg-blur','blur','#bg-bv')}
+(function(){const _st=switchTab;switchTab=function(t){_st(t);applyBg()};
+  const _en=enter;enter=function(){_en.apply(this,arguments);applyBg()};
+  const _rg=renderGate;renderGate=function(){_rg.apply(this,arguments);applyBg()}})();
 applyBg();
 
 // ===== AUTH: PIN เข้าแอป + สิทธิ์รายหมวด =====
