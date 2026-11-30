@@ -488,6 +488,13 @@ html.has-bg #gate{background:linear-gradient(rgba(8,3,1,var(--app-dim,0)),rgba(8
 .plan-send{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin:6px 0 4px;padding-top:6px;border-top:1px dashed rgba(255,255,255,.12)}
 .plan-send button{min-height:44px;padding:0 14px;border-radius:999px;border:0;background:linear-gradient(180deg,#3fcf72,#1f9a4d);color:#fff;font:700 13px inherit;font-family:inherit;cursor:pointer}
 .plan-send label{display:flex;align-items:center;gap:6px;font-size:13px;min-height:44px}
+.prep-it{align-items:center}
+.pi-main{display:flex;gap:10px;flex:1;align-items:flex-start;cursor:pointer;min-height:36px}
+.pi-main input{width:22px;height:22px;flex:none;margin-top:1px;accent-color:#ff7a2f}
+.ph-c{display:flex;align-items:center;gap:6px;flex:none}
+.ph-b{width:44px;height:44px;border-radius:12px;border:1px solid rgba(255,255,255,.2);background:rgba(255,255,255,.08);display:flex;align-items:center;justify-content:center;font-size:20px;cursor:pointer}
+.ph-t{width:44px;height:44px;object-fit:cover;border-radius:10px;border:2px solid #3fcf72;filter:none!important}
+.prep-g small{font-weight:400;color:#a58f80}
 </style>
 </head>
 <body>
@@ -2036,47 +2043,91 @@ const PREP_ITEMS=[
 const PREP_N=PREP_ITEMS.reduce((a,g)=>a+g.l.length,0);
 function prepGet(){const p=lsGet('cc_prep','null');return p&&p.c?p:{c:{},sent:null,by:'',n:0}}
 function prepSet(p){try{localStorage.setItem('cc_prep',JSON.stringify(p))}catch(e){}}
-let PREP_PH=[];
-async function prepLoadPh(){const d=await idbGet('prep_ph');PREP_PH=Array.isArray(d)?d:[];renderPrep()}
-function prepStatus(){const p=prepGet();const done=Object.keys(p.c).filter(k=>p.c[k]).length;
-  return {done,items:done>=PREP_N,photo:PREP_PH.length>0,sent:!!p.sent,ready:done>=PREP_N&&PREP_PH.length>0&&!!p.sent,p}}
-function prepReport(){
-  const p=prepGet();const v=id=>{const e=document.getElementById(id);return e&&e.value?e.value:'-'};
-  let i=0;const lines=['🧳 รายงานเตรียมตัวก่อนเดินทางตรวจสาขา',
-   'สาขา: '+v('f-branch')+' ('+v('f-code')+')','วันที่ตรวจ: '+v('f-date'),'ผู้ตรวจ: '+v('f-auditor'),'ผู้จัดการสาขา: '+v('f-manager'),'ที่อยู่: '+PLAN_ADDR,'แผนที่: '+PLAN_MAP,
-   'ผู้ส่งรายงาน: '+(AUTH.user?AUTH.user.name:'-'),'เวลา: '+new Date().toLocaleString('th-TH'),'','อุปกรณ์/เอกสารที่เตรียม ('+Object.keys(p.c).filter(k=>p.c[k]).length+'/'+PREP_N+'):'];
-  PREP_ITEMS.forEach(g=>g.l.forEach(t=>{lines.push((p.c[i]?'✅ ':'⬜ ')+t);i++}));
-  lines.push('','รูปอุปกรณ์: แนบ '+PREP_PH.length+' รูป (ส่งในกลุ่มพร้อมข้อความนี้)','สถานะ: พร้อมเดินทาง ✅');return lines.join('\n')}
+let PH={};
+const PREP_REQ=PREP_ITEMS[0].l.length;
+async function phLoad(){const d=await idbGet('rep_ph');PH=d&&typeof d==='object'&&!Array.isArray(d)?d:{};renderPrep();renderPlan()}
+async function phSave(){await idbSet('rep_ph',PH)}
+async function phClear(pre){Object.keys(PH).forEach(k=>{if(k.indexOf(pre)===0)delete PH[k]});await phSave()}
+function camBtn(key){return '<span class="ph-c">'+(PH[key]?'<img class="ph-t" data-pdel="'+key+'" src="'+PH[key]+'" alt="รูป">':'')+'<label class="ph-b" aria-label="ถ่ายรูป">📷<input type="file" accept="image/*" capture="environment" data-pph="'+key+'" hidden></label></span>'}
+function bindPh(c,after){
+  c.querySelectorAll('[data-pph]').forEach(f=>f.onchange=async()=>{const file=f.files&&f.files[0];if(!file)return;showToast('กำลังบันทึกรูป…');
+    const d=await compressImg(file);if(d){PH[f.dataset.pph]=d;await phSave()}else showToast('อ่านรูปไม่ได้ ลองใหม่');after()});
+  c.querySelectorAll('[data-pdel]').forEach(i=>i.onclick=async e=>{e.preventDefault();e.stopPropagation();if(!confirm('ลบรูปนี้เพื่อถ่ายใหม่?'))return;delete PH[i.dataset.pdel];await phSave();after()})}
+function wrapTh(ctx,text,maxW,maxLines){const out=[];let line='';const comb=/[ัิ-ฺ็-๎]/;
+  for(const ch of [...String(text)]){const t=line+ch;if(!comb.test(ch)&&line&&ctx.measureText(t).width>maxW){out.push(line);line=ch;if(out.length>=maxLines)return out}else line=t}
+  if(line&&out.length<maxLines)out.push(line);return out}
+function loadImg(src){return new Promise(r=>{const i=new Image();i.onload=()=>r(i);i.onerror=()=>r(null);i.src=src})}
+async function makeReportPng(title,meta,all){
+  const W=1080,P=36,G=24,CW=(W-2*P-G)/2,IH=300,CAP=84,CH=IH+CAP+G,F='"Sarabun","Noto Sans Thai","Tahoma",sans-serif';
+  const ents=all.filter(e=>e.src),rest=all.filter(e=>!e.src);
+  const cv=document.createElement('canvas');cv.width=W;let x=cv.getContext('2d');
+  x.font='700 38px '+F;const tl=wrapTh(x,title,W-2*P,2);
+  x.font='26px '+F;const ml=[];meta.forEach(m=>wrapTh(x,m,W-2*P,2).forEach(l=>ml.push(l)));
+  x.font='26px '+F;const rl=[];rest.forEach(e=>{const ls=wrapTh(x,(e.ok?'✅ ':'⬜ ')+e.text,W-2*P-20,2);rl.push({ok:e.ok,ls})});
+  const HH=P+tl.length*50+ml.length*36+P;const rows=Math.ceil(ents.length/2);
+  const restH=rest.length?(50+rl.reduce((a,r)=>a+r.ls.length*34+10,0)):0;
+  cv.height=HH+G+rows*CH+(rest.length?restH+G:0)+P+40;x=cv.getContext('2d');
+  x.fillStyle='#160a04';x.fillRect(0,0,W,cv.height);
+  const gr=x.createLinearGradient(0,0,W,HH);gr.addColorStop(0,'#E8540C');gr.addColorStop(1,'#7a2c08');x.fillStyle=gr;x.fillRect(0,0,W,HH);
+  x.fillStyle='#fff';x.textBaseline='top';x.font='700 38px '+F;let y=P;tl.forEach(l=>{x.fillText(l,P,y);y+=50});
+  x.font='26px '+F;x.fillStyle='#ffe9d8';ml.forEach(l=>{x.fillText(l,P,y);y+=36});
+  const imgs=await Promise.all(ents.map(e=>loadImg(e.src)));
+  ents.forEach((e,i)=>{const cx=P+(i%2)*(CW+G),cy=HH+G+Math.floor(i/2)*CH;
+    x.save();x.beginPath();x.roundRect?x.roundRect(cx,cy,CW,IH+CAP,18):x.rect(cx,cy,CW,IH+CAP);x.clip();
+    x.fillStyle='#2b1a10';x.fillRect(cx,cy,CW,IH+CAP);
+    const im=imgs[i];
+    if(im){x.save();x.beginPath();x.rect(cx,cy,CW,IH);x.clip();const k=Math.max(CW/im.width,IH/im.height),w=im.width*k,h=im.height*k;x.drawImage(im,cx+(CW-w)/2,cy+(IH-h)/2,w,h);x.restore()}
+    x.fillStyle=e.ok?'#2fb866':'#b54a2a';x.fillRect(cx,cy+IH,CW,6);
+    x.fillStyle='#fff';x.font='26px '+F;wrapTh(x,(e.ok?'✅ ':'⬜ ')+e.text,CW-28,2).forEach((l,li)=>x.fillText(l,cx+14,cy+IH+14+li*34));
+    x.restore()});
+  if(rest.length){let ry=HH+G+rows*CH+G;x.fillStyle='#ffb27a';x.font='700 28px '+F;x.fillText('รายการอื่น (ไม่มีรูป)',P,ry);ry+=46;
+    x.font='26px '+F;rl.forEach(r=>{x.fillStyle=r.ok?'#d7f5e1':'#ffb9a3';r.ls.forEach(l=>{x.fillText(l,P+10,ry);ry+=34});ry+=10})}
+  x.fillStyle='#a58f80';x.font='22px '+F;x.fillText('สร้างโดยแอปใบตรวจสาขา SAO CAFE · '+new Date().toLocaleString('th-TH'),P,cv.height-P-8);
+  return new Promise(r=>cv.toBlob(r,'image/png'))}
+async function shareReport(blob,text,fname){
+  const file=new File([blob],fname,{type:'image/png'});
+  try{if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],text});return true}}catch(e){if(e&&e.name==='AbortError')return false}
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=fname;document.body.appendChild(a);a.click();a.remove();
+  try{await navigator.clipboard.writeText(text)}catch(e){}
+  showToast('บันทึกภาพรายงานแล้ว + คัดลอกข้อความแล้ว · วางข้อความใน LINE และแนบภาพ');
+  window.open('https://line.me/R/msg/text/?'+encodeURIComponent(text),'_blank');return true}
+function prepPhotoCount(){let n=0;for(let i=0;i<PREP_REQ;i++)if(PH['prep:'+i])n++;return n}
+function prepStatus(){const p=prepGet();const done=Object.keys(p.c).filter(k=>p.c[k]).length;const ph=prepPhotoCount();
+  return {done,items:done>=PREP_N,photo:ph>=PREP_REQ,ph,sent:!!p.sent,ready:done>=PREP_N&&ph>=PREP_REQ&&!!p.sent,p}}
+function prepMeta(){const v=id=>{const e=document.getElementById(id);return e&&e.value?e.value:'-'};
+  return ['สาขา: '+v('f-branch')+' ('+v('f-code')+') · วันที่ตรวจ: '+v('f-date'),'ผู้ตรวจ: '+v('f-auditor')+' · ผู้จัดการสาขา: '+v('f-manager'),'ที่อยู่: '+PLAN_ADDR,'ผู้ส่งรายงาน: '+(AUTH.user?AUTH.user.name:'-')+' · '+new Date().toLocaleString('th-TH')]}
+function prepEntries(){const p=prepGet();let i=0;const out=[];PREP_ITEMS.forEach(g=>g.l.forEach(t=>{out.push({text:t,ok:!!p.c[i],src:PH['prep:'+i]||null});i++}));return out}
+function prepReport(){const p=prepGet();let i=0;const lines=['🧳 รายงานเตรียมตัวก่อนเดินทางตรวจสาขา'].concat(prepMeta(),['','อุปกรณ์/เอกสารที่เตรียม ('+Object.keys(p.c).filter(k=>p.c[k]).length+'/'+PREP_N+'):']);
+  PREP_ITEMS.forEach(g=>g.l.forEach(t=>{lines.push((p.c[i]?'✅ ':'⬜ ')+t+(PH['prep:'+i]?' 📷':''));i++}));
+  lines.push('','ภาพรายงานรวมรูปแต่ละชิ้นแนบมาในข้อความนี้','สถานะ: '+(prepStatus().items&&prepStatus().photo?'พร้อมเดินทาง ✅':'ยังไม่ครบ ⛔'));return lines.join('\n')}
 function renderPrep(){
   let c=document.getElementById('prep-card');
   if(!c){c=document.createElement('div');c.id='prep-card';const sc=document.getElementById('sec-container');sc.parentNode.insertBefore(c,sc)}
   const st=prepStatus(),p=st.p;let i=0;
   c.className='prep-card'+(st.ready?' ok':'');
   c.innerHTML='<div class="prep-h"><b>🧳 เตรียมก่อนเดินทาง</b><span class="prep-badge '+(st.ready?'ok':'no')+'">'+(st.ready?'✅ พร้อมเดินทาง':'⛔ ยังไม่พร้อม')+'</span></div>'+
-   '<div class="prep-sub">ต้องครบ 3 อย่างก่อนออกเดินทาง: ① เตรียมอุปกรณ์ครบ ② ถ่ายรูปอุปกรณ์ ③ ส่งรายงานลงกลุ่ม</div>'+
-   '<div class="prep-steps"><span class="'+(st.items?'d':'')+'">① อุปกรณ์ '+st.done+'/'+PREP_N+'</span><span class="'+(st.photo?'d':'')+'">② รูป '+PREP_PH.length+'</span><span class="'+(st.sent?'d':'')+'">③ ส่งกลุ่ม</span></div>'+
-   '<details class="prep-det"'+(st.ready?'':' open')+'><summary>รายการที่ต้องเตรียม</summary>'+
-   PREP_ITEMS.map(g=>'<div class="prep-g">'+g.g+'</div>'+g.l.map(t=>{const k=i++;return '<label class="prep-it"><input type="checkbox" data-pk="'+k+'"'+(p.c[k]?' checked':'')+'><span>'+escH(t)+'</span></label>'}).join('')).join('')+
-   '<div class="prep-g">📸 ถ่ายรูปอุปกรณ์ทั้งหมด (วางรวมกันแล้วถ่าย)</div><div class="prep-ph">'+PREP_PH.map((x,k)=>'<div class="prep-th"><img src="'+x+'" alt="รูปอุปกรณ์"><button type="button" data-pd="'+k+'" aria-label="ลบรูป">✕</button></div>').join('')+
-   '<label class="prep-add">＋ ถ่าย/เลือกรูป<input type="file" id="prep-file" accept="image/*" capture="environment" multiple hidden></label></div>'+
-   '<div class="prep-g">💬 ส่งรายงานลงกลุ่ม</div><div class="prep-act"><button type="button" id="prep-copy">📋 คัดลอกข้อความรายงาน</button><button type="button" id="prep-share">↗ แชร์</button></div>'+
-   '<label class="prep-it sent"><input type="checkbox" id="prep-sent"'+(p.sent?' checked':'')+'><span>ส่งรายงาน + รูปลงกลุ่มแล้ว'+(p.sent?' <small>('+new Date(p.sent).toLocaleString('th-TH')+(p.by?' · '+escH(p.by):'')+')</small>':'')+'</span></label>'+
+   '<div class="prep-sub">ต้องครบ 3 อย่างก่อนออกเดินทาง: ① ติ๊กเตรียมอุปกรณ์ครบ ② ถ่ายรูปแยกทีละชิ้น (6 ชิ้นที่ต้องนำไป) ③ ส่งรายงาน (ภาพรวม PNG + ข้อความ) ลงกลุ่ม LINE</div>'+
+   '<div class="prep-steps"><span class="'+(st.items?'d':'')+'">① ติ๊ก '+st.done+'/'+PREP_N+'</span><span class="'+(st.photo?'d':'')+'">② รูปรายชิ้น '+st.ph+'/'+PREP_REQ+'</span><span class="'+(st.sent?'d':'')+'">③ ส่งกลุ่ม</span></div>'+
+   '<details class="prep-det"'+(st.ready?'':' open')+'><summary>รายการที่ต้องเตรียม (กด 📷 ถ่ายรูปทีละชิ้น)</summary>'+
+   PREP_ITEMS.map((g,gi)=>'<div class="prep-g">'+g.g+(gi===0?' <small>· ต้องถ่ายรูปทุกชิ้น</small>':' <small>· ถ่ายรูปได้ (ไม่บังคับ)</small>')+'</div>'+g.l.map(t=>{const k=i++;return '<div class="prep-it"><label class="pi-main"><input type="checkbox" data-pk="'+k+'"'+(p.c[k]?' checked':'')+'><span>'+escH(t)+'</span></label>'+camBtn('prep:'+k)+'</div>'}).join('')).join('')+
+   '<div class="prep-g">💬 ส่งรายงานลงกลุ่ม LINE</div><div class="prep-act"><button type="button" id="prep-png">🖼️ สร้างภาพรายงาน (PNG) + ส่งกลุ่ม</button><button type="button" id="prep-copy">📋 คัดลอกข้อความ</button></div>'+
+   '<label class="prep-it sent"><input type="checkbox" id="prep-sent"'+(p.sent?' checked':'')+'><span>ส่งรายงาน (ภาพ + ข้อความ) ลงกลุ่มแล้ว'+(p.sent?' <small>('+new Date(p.sent).toLocaleString('th-TH')+(p.by?' · '+escH(p.by):'')+')</small>':'')+'</span></label>'+
    '<button type="button" id="prep-rst" class="prep-rst">↺ เริ่มรอบเตรียมใหม่</button></details>';
   c.querySelectorAll('[data-pk]').forEach(e=>e.onchange=()=>{if(!AUTH.user)return;const q=prepGet();q.c[e.dataset.pk]=e.checked?1:0;prepSet(q);renderPrep()});
-  c.querySelectorAll('[data-pd]').forEach(b=>b.onclick=async()=>{PREP_PH.splice(+b.dataset.pd,1);await idbSet('prep_ph',PREP_PH);renderPrep()});
-  const f=c.querySelector('#prep-file');if(f)f.onchange=async()=>{const fs=[...f.files];showToast('กำลังบันทึกรูป…');
-    for(const x of fs){if(PREP_PH.length>=6){showToast('แนบได้สูงสุด 6 รูป');break}const d=await compressImg(x);if(d)PREP_PH.push(d)}
-    await idbSet('prep_ph',PREP_PH);renderPrep()};
+  bindPh(c,renderPrep);
   const snd=c.querySelector('#prep-sent');snd.onchange=()=>{const q=prepGet();
-    if(snd.checked){const s2=prepStatus();if(!s2.items||!s2.photo){snd.checked=false;showToast('ต้องเตรียมอุปกรณ์ครบและมีรูปก่อนส่งรายงาน');return}
+    if(snd.checked){const s2=prepStatus();if(!s2.items||!s2.photo){snd.checked=false;showToast('ต้องติ๊กอุปกรณ์ครบและถ่ายรูปครบ '+PREP_REQ+' ชิ้นก่อนส่งรายงาน');return}
       q.sent=new Date().toISOString();q.by=AUTH.user?AUTH.user.name:''}else{q.sent=null;q.by=''}prepSet(q);renderPrep()};
-  c.querySelector('#prep-copy').onclick=async()=>{const t=prepReport();try{await navigator.clipboard.writeText(t);showToast('คัดลอกแล้ว นำไปวางในกลุ่มพร้อมรูป')}catch(e){prompt('คัดลอกข้อความนี้',t)}};
-  c.querySelector('#prep-share').onclick=async()=>{const t=prepReport();
-    try{if(navigator.share){const fl=[];try{PREP_PH.forEach((d,k)=>{const b=atob(d.split(',')[1]),u=new Uint8Array(b.length);for(let j=0;j<b.length;j++)u[j]=b.charCodeAt(j);fl.push(new File([u],'equip'+(k+1)+'.jpg',{type:'image/jpeg'}))})}catch(e){}
-      const data={text:t};if(fl.length&&navigator.canShare&&navigator.canShare({files:fl}))data.files=fl;await navigator.share(data)}else{await navigator.clipboard.writeText(t);showToast('คัดลอกแล้ว')}}catch(e){}};
+  c.querySelector('#prep-copy').onclick=async()=>{const t=prepReport();try{await navigator.clipboard.writeText(t);showToast('คัดลอกแล้ว')}catch(e){prompt('คัดลอกข้อความนี้',t)}};
+  c.querySelector('#prep-png').onclick=async()=>{const bt=c.querySelector('#prep-png');bt.disabled=true;showToast('กำลังสร้างภาพรายงาน…');
+    try{const blob=await makeReportPng('🧳 รายงานเตรียมก่อนเดินทาง · พัทยา',prepMeta(),prepEntries());
+      const ok=await shareReport(blob,prepReport(),'report-prep-'+Date.now()+'.png');
+      if(ok&&confirm('ส่งภาพรายงาน + ข้อความลงกลุ่มแล้วใช่ไหม? (กดตกลงเพื่อทำเครื่องหมาย "ส่งแล้ว")')){const s2=prepStatus();
+        if(!s2.items||!s2.photo){showToast('ยังติ๊ก/ถ่ายรูปไม่ครบ จึงยังไม่ทำเครื่องหมาย "ส่งแล้ว"')}else{const q=prepGet();q.sent=new Date().toISOString();q.by=AUTH.user?AUTH.user.name:'';prepSet(q);renderPrep()}}}
+    catch(e){showToast('สร้างภาพไม่สำเร็จ ลองใหม่อีกครั้ง')}finally{bt.disabled=false}};
   c.querySelector('#prep-rst').onclick=()=>{if(!confirm('เริ่มรอบเตรียมใหม่? (ล้างติ๊ก รูป และสถานะส่งกลุ่ม)'))return;prepClear()}}
-async function prepClear(){prepSet({c:{},sent:null,by:'',n:0});PREP_PH=[];await idbSet('prep_ph',null);renderPrep()}
-renderPrep();prepLoadPh();
+async function prepClear(){prepSet({c:{},sent:null,by:'',n:0});await phClear('prep:');renderPrep()}
+renderPrep();
 
 
 // ===== PLAN: แผนงานวันตรวจ สาขาพัทยา 08:00–14:00 =====
@@ -2106,10 +2157,11 @@ function planReport(bi){
   if(q&&q.textContent.trim())L.push('ใบตรวจ: '+q.textContent.trim());
   L.push('ผู้รายงาน: '+(AUTH.user?AUTH.user.name:'-'),'เวลา: '+new Date().toLocaleString('th-TH'));
   return L.join('\n')}
-async function planSend(bi){const t=planReport(bi);
-  try{if(navigator.share){await navigator.share({text:t});return true}}catch(e){if(e&&e.name==='AbortError')return false}
-  try{await navigator.clipboard.writeText(t);showToast('คัดลอกแล้ว กำลังเปิด LINE…')}catch(e){}
-  window.open('https://line.me/R/msg/text/?'+encodeURIComponent(t),'_blank');return true}
+function planEntries(bi){const p=planGet();return PLAN[bi].d.map((x,di)=>({text:x,ok:!!p.d[bi+'-'+di],src:PH['plan:'+bi+'-'+di]||null}))}
+async function planSend(bi){const t=planReport(bi);const b=PLAN[bi];
+  try{const blob=await makeReportPng('🗓️ รายงานตามแผน '+b.t+'–'+b.e+' · '+b.h,prepMeta(),planEntries(bi));
+    return await shareReport(blob,t,'report-plan-'+(bi+1)+'-'+Date.now()+'.png')}
+  catch(e){try{await navigator.clipboard.writeText(t)}catch(x){}window.open('https://line.me/R/msg/text/?'+encodeURIComponent(t),'_blank');return true}}
 function planNow(){const n=new Date(),m=n.getHours()*60+n.getMinutes();
   return PLAN.findIndex(b=>{const a=b.t.split(':'),z=b.e.split(':');return m>=+a[0]*60+ +a[1]&&m<+z[0]*60+ +z[1]})}
 function renderPlan(){
@@ -2123,16 +2175,17 @@ function renderPlan(){
    '<div class="prep-sub">ออกเดินทาง 08:00 · ถึงสาขา ~10:30 · งานหน้างานถึง 15:00 · ติ๊กเมื่อทำเสร็จแต่ละข้อ'+(now>=0?' · <b style="color:#ffb27a">ตอนนี้: '+PLAN[now].t+' '+escH(PLAN[now].h)+'</b>':'')+'</div>'+
    '<div class="plan-addr">📍 '+escH(PLAN_ADDR)+'</div><a class="plan-map" href="'+PLAN_MAP+'" target="_blank" rel="noopener">📍 เปิดแผนที่ไปสาขาที่ตรวจ</a>'+'<details class="prep-det"><summary>ดูแผนทั้งวัน</summary>'+
    PLAN.map((b,bi)=>'<div class="plan-b'+(bi===now?' now':'')+'"><div class="plan-t">'+b.t+' – '+b.e+' <b>'+escH(b.h)+'</b></div>'+
-    b.d.map((x,di)=>'<label class="prep-it"><input type="checkbox" data-pl="'+bi+'-'+di+'"'+(p.d[bi+'-'+di]?' checked':'')+'><span>'+escH(x)+'</span></label>').join('')+
-    '<div class="plan-send"><button type="button" data-ps="'+bi+'">📤 ส่งรายงานลง LINE กลุ่ม</button><label><input type="checkbox" data-pc="'+bi+'"'+(p.s[bi]?' checked':'')+'><span>ส่งแล้ว'+(p.s[bi]?' <small>('+new Date(p.s[bi]).toLocaleTimeString('th-TH',{hour:'2-digit',minute:'2-digit'})+')</small>':'')+'</span></label></div></div>').join('')+
+    b.d.map((x,di)=>'<div class="prep-it"><label class="pi-main"><input type="checkbox" data-pl="'+bi+'-'+di+'"'+(p.d[bi+'-'+di]?' checked':'')+'><span>'+escH(x)+'</span></label>'+camBtn('plan:'+bi+'-'+di)+'</div>').join('')+
+    '<div class="plan-send"><button type="button" data-ps="'+bi+'">📤 ส่งรายงาน (ภาพ PNG + ข้อความ) ลงกลุ่ม</button><label><input type="checkbox" data-pc="'+bi+'"'+(p.s[bi]?' checked':'')+'><span>ส่งแล้ว'+(p.s[bi]?' <small>('+new Date(p.s[bi]).toLocaleTimeString('th-TH',{hour:'2-digit',minute:'2-digit'})+')</small>':'')+'</span></label></div></div>').join('')+
    '<div class="set-note" style="margin:8px 0">หมายเหตุ: เวลาออกเดินทางเป็นค่าประมาณจากกรุงเทพฯ ปรับได้ตามที่พักและสภาพการจราจร</div>'+
    '<button type="button" id="plan-rst" class="prep-rst">↺ ล้างติ๊กแผนงาน</button></details>';
   c.querySelectorAll('[data-pl]').forEach(e=>e.onchange=()=>{if(!AUTH.user)return;const q=planGet();q.d[e.dataset.pl]=e.checked?1:0;try{localStorage.setItem('cc_plan',JSON.stringify(q))}catch(x){}renderPlan();const d=document.querySelector('#plan-card details');if(d)d.open=true});
+  bindPh(c,()=>{renderPlan();const d=document.querySelector('#plan-card details');if(d)d.open=true});
   c.querySelectorAll('[data-ps]').forEach(b=>b.onclick=async()=>{if(!AUTH.user)return;const bi=+b.dataset.ps;const ok=await planSend(bi);
     if(ok&&confirm('ส่งรายงานช่วงนี้ลงกลุ่มแล้วใช่ไหม? (กดตกลงเพื่อทำเครื่องหมาย "ส่งแล้ว")')){const q=planGet();q.s[bi]=new Date().toISOString();planSave(q);renderPlan();const d=document.querySelector('#plan-card details');if(d)d.open=true}});
   c.querySelectorAll('[data-pc]').forEach(e=>e.onchange=()=>{if(!AUTH.user)return;const q=planGet();if(e.checked)q.s[e.dataset.pc]=new Date().toISOString();else delete q.s[e.dataset.pc];planSave(q);renderPlan();const d=document.querySelector('#plan-card details');if(d)d.open=true});
-  c.querySelector('#plan-rst').onclick=()=>{if(!confirm('ล้างติ๊กและสถานะส่งกลุ่มทั้งหมด?'))return;try{localStorage.setItem('cc_plan',JSON.stringify({d:{}}))}catch(x){}renderPlan()}}
-renderPlan();setInterval(()=>{const d=document.querySelector('#plan-card details');if(d&&!d.open)renderPlan()},300000);
+  c.querySelector('#plan-rst').onclick=()=>{if(!confirm('ล้างติ๊กและสถานะส่งกลุ่มทั้งหมด?'))return;try{localStorage.setItem('cc_plan',JSON.stringify({d:{}}))}catch(x){}phClear('plan:').then(renderPlan)}}
+renderPlan();phLoad();setInterval(()=>{const d=document.querySelector('#plan-card details');if(d&&!d.open)renderPlan()},300000);
 
 // ===== BACKGROUND: พื้นหลังแอป (ตั้งค่าได้ แชร์ทุกเครื่อง) =====
 const BG_PRESETS=[
@@ -2313,7 +2366,7 @@ async function startAuth(){
     const rem={};SECTIONS.forEach((s,si)=>s.items.forEach((_,ii)=>{if(state[si+'-'+ii].val===null){const n=ownerOf(s.title)||'ยังไม่กำหนด';rem[n]=(rem[n]||0)+1}}));
     const tot=Object.values(rem).reduce((a,b)=>a+b,0);
     if(tot>0){showToast('ยังเหลือ '+Object.entries(rem).map(e=>e[0]+' '+e[1]).join(' · ')+' ข้อ');window.jumpNext();return}
-    const ua0=history[0]&&history[0].ua;_hs();if(history[0]&&history[0].ua!==ua0){try{localStorage.setItem('cc_plan',JSON.stringify({d:{}}));renderPlan()}catch(x){}if(prepStatus().ready)prepClear()}};
+    const ua0=history[0]&&history[0].ua;_hs();if(history[0]&&history[0].ua!==ua0){try{localStorage.setItem('cc_plan',JSON.stringify({d:{}}));phClear('plan:').then(renderPlan)}catch(x){}if(prepStatus().ready)prepClear()}};
   const _us=updateStats;updateStats=function(){_us();if(!AUTH.user)return;applyPerms();
     if(AUTH.user.role==='member'){let mine=0,done=0;SECTIONS.forEach((s,si)=>{if(!canTick(si))return;s.items.forEach((_,ii)=>{mine++;if(state[si+'-'+ii].val!==null)done++})});
       const t=$g('qtxt'),n=$g('qnext'),f=$g('qfill');
