@@ -2294,6 +2294,7 @@ renderPrep();
 
 // ===== PLAN: แผนงานวันตรวจ สาขาพัทยา 08:00–14:00 =====
 const PLAN_MAP='https://maps.app.goo.gl/4rSgspZNYpD3q4938?g_st=ic';
+const PLAN_OWNER='ตอง';
 const PLAN_ADDR='78/54 เมืองพัทยา อ.บางละมุง จ.ชลบุรี 20260';
 const PLAN=[
  {t:'07:00',e:'08:00',h:'เตรียมออก · ส่งรายงานลงกลุ่ม',d:['การ์ดเตรียมก่อนเดินทางต้องขึ้น ✅ พร้อมเดินทาง (อุปกรณ์ครบ + รูป + ส่งรายงานลงกลุ่ม)','ขนอุปกรณ์ขึ้นรถนับครบ 6 รายการ (DF-83, ซีลยาง VBM ×2, เครื่องดูดฝุ่น, อุปกรณ์ช่าง, ผงเม็ดทำความสะอาด, เครื่องวัดน้ำกรอง) ยึดกล่องเครื่องบดไม่ให้กระแทก','แจ้งผู้จัดการสาขาว่าจะถึงราว 10:30']},
@@ -2315,7 +2316,7 @@ function planReport(bi){
   const L=['📋 รายงานตามแผนงานวัน — ตรวจสาขาชาวคาเฟ่ พัทยา','บล็อก '+(bi+1)+'/'+PLAN.length+': '+b.t+'–'+b.e+' '+b.h,
    'ความคืบหน้าบล็อก: '+dn+'/'+b.d.length+(dn===b.d.length?' ✅ เสร็จ':' ⏳ กำลังดำเนินการ'),''];
   b.d.forEach((x,di)=>L.push((p.d[bi+'-'+di]?'✅ ':'⬜ ')+x));
-  L.push('','สาขา: '+v('f-branch')+' · ผู้ตรวจ: '+v('f-auditor'),'ที่อยู่: '+PLAN_ADDR);
+  L.push('','สาขา: '+v('f-branch')+' · ผู้ตรวจ: '+v('f-auditor'),'ผู้รับผิดชอบแผนงาน: '+PLAN_OWNER,'ที่อยู่: '+PLAN_ADDR);
   if(q&&q.textContent.trim())L.push('ใบตรวจ: '+q.textContent.trim());
   L.push('ผู้รายงาน: '+(AUTH.user?AUTH.user.name:'-'),'เวลา: '+new Date().toLocaleString('th-TH'));
   return L.join('\n')}
@@ -2335,7 +2336,7 @@ function renderPlan(){
    '<div class="prep-steps"><span class="'+(sent===PLAN.length?'d':'')+'">📤 ส่งกลุ่มแล้ว '+sent+'/'+PLAN.length+' ช่วง</span></div>'+
    '<div class="prep-sub">ทุกช่วงของแผน ต้องกด 📤 ส่งรายงานลงกลุ่ม LINE แล้วติ๊ก "ส่งแล้ว"</div>'+
    '<div class="prep-sub">ออกเดินทาง 08:00 · ถึงสาขา ~10:30 · งานหน้างานถึง 15:00 · ติ๊กเมื่อทำเสร็จแต่ละข้อ'+(now>=0?' · <b style="color:#ffb27a">ตอนนี้: '+PLAN[now].t+' '+escH(PLAN[now].h)+'</b>':'')+'</div>'+
-   '<div class="plan-addr">📍 '+escH(PLAN_ADDR)+'</div><a class="plan-map" href="'+PLAN_MAP+'" target="_blank" rel="noopener">📍 เปิดแผนที่ไปสาขาที่ตรวจ</a>'+'<details class="prep-det"><summary>ดูแผนทั้งวัน</summary>'+
+   '<div class="plan-addr">👤 ผู้รับผิดชอบแผนงาน: <b>'+escH(PLAN_OWNER)+'</b></div><div class="plan-addr">📍 '+escH(PLAN_ADDR)+'</div><a class="plan-map" href="'+PLAN_MAP+'" target="_blank" rel="noopener">📍 เปิดแผนที่ไปสาขาที่ตรวจ</a>'+'<details class="prep-det"><summary>ดูแผนทั้งวัน</summary>'+
    PLAN.map((b,bi)=>'<div class="plan-b'+(bi===now?' now':'')+'"><div class="plan-t">'+b.t+' – '+b.e+' <b>'+escH(b.h)+'</b></div>'+
     b.d.map((x,di)=>'<div class="prep-it"><label class="pi-main"><input type="checkbox" data-pl="'+bi+'-'+di+'"'+(p.d[bi+'-'+di]?' checked':'')+'><span>'+escH(x)+'</span></label>'+camBtn('plan:'+bi+'-'+di)+'</div>').join('')+
     '<div class="plan-send"><button type="button" data-ps="'+bi+'">📤 ส่งรายงาน (ภาพ PNG + ข้อความ) ลงกลุ่ม</button><label><input type="checkbox" data-pc="'+bi+'"'+(p.s[bi]?' checked':'')+'><span>ส่งแล้ว'+(p.s[bi]?' <small>('+new Date(p.s[bi]).toLocaleTimeString('th-TH',{hour:'2-digit',minute:'2-digit'})+')</small>':'')+'</span></label></div></div>').join('')+
