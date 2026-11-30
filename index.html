@@ -2058,31 +2058,40 @@ function wrapTh(ctx,text,maxW,maxLines){const out=[];let line='';const comb=/[�
   if(line&&out.length<maxLines)out.push(line);return out}
 function loadImg(src){return new Promise(r=>{const i=new Image();i.onload=()=>r(i);i.onerror=()=>r(null);i.src=src})}
 async function makeReportPng(title,meta,all){
-  const W=1080,P=36,G=24,CW=(W-2*P-G)/2,IH=300,CAP=84,CH=IH+CAP+G,F='"Sarabun","Noto Sans Thai","Tahoma",sans-serif';
-  const ents=all.filter(e=>e.src),rest=all.filter(e=>!e.src);
+  const W=1080,P=36,PW=340,PHH=255,F='"Sarabun","Noto Sans Thai","Tahoma",sans-serif';
   const cv=document.createElement('canvas');cv.width=W;let x=cv.getContext('2d');
   x.font='700 38px '+F;const tl=wrapTh(x,title,W-2*P,2);
   x.font='26px '+F;const ml=[];meta.forEach(m=>wrapTh(x,m,W-2*P,2).forEach(l=>ml.push(l)));
-  x.font='26px '+F;const rl=[];rest.forEach(e=>{const ls=wrapTh(x,(e.ok?'✅ ':'⬜ ')+e.text,W-2*P-20,2);rl.push({ok:e.ok,ls})});
-  const HH=P+tl.length*50+ml.length*36+P;const rows=Math.ceil(ents.length/2);
-  const restH=rest.length?(50+rl.reduce((a,r)=>a+r.ls.length*34+10,0)):0;
-  cv.height=HH+G+rows*CH+(rest.length?restH+G:0)+P+40;x=cv.getContext('2d');
+  const HH=P+tl.length*50+ml.length*36+P;
+  // build rows
+  const rows=[];let lastG=null;
+  all.forEach(e=>{if(e.g&&e.g!==lastG){rows.push({k:'g',t:e.g});lastG=e.g}
+    x.font='700 28px '+F;
+    if(e.src){const ls=wrapTh(x,(e.ok?'✅ ':'⬜ ')+e.text,W-2*P-PW-36,5);rows.push({k:'p',e,ls,h:PHH+18})}
+    else{const ls=wrapTh(x,(e.ok?'✅ ':'⬜ ')+e.text,W-2*P-24,2);rows.push({k:'t',e,ls,h:ls.length*36+14})}});
+  let H=HH+16;rows.forEach(r=>{H+=r.k==='g'?58:r.h});
+  cv.height=H+P+30;x=cv.getContext('2d');
   x.fillStyle='#160a04';x.fillRect(0,0,W,cv.height);
   const gr=x.createLinearGradient(0,0,W,HH);gr.addColorStop(0,'#E8540C');gr.addColorStop(1,'#7a2c08');x.fillStyle=gr;x.fillRect(0,0,W,HH);
   x.fillStyle='#fff';x.textBaseline='top';x.font='700 38px '+F;let y=P;tl.forEach(l=>{x.fillText(l,P,y);y+=50});
   x.font='26px '+F;x.fillStyle='#ffe9d8';ml.forEach(l=>{x.fillText(l,P,y);y+=36});
-  const imgs=await Promise.all(ents.map(e=>loadImg(e.src)));
-  ents.forEach((e,i)=>{const cx=P+(i%2)*(CW+G),cy=HH+G+Math.floor(i/2)*CH;
-    x.save();x.beginPath();x.roundRect?x.roundRect(cx,cy,CW,IH+CAP,18):x.rect(cx,cy,CW,IH+CAP);x.clip();
-    x.fillStyle='#2b1a10';x.fillRect(cx,cy,CW,IH+CAP);
-    const im=imgs[i];
-    if(im){x.save();x.beginPath();x.rect(cx,cy,CW,IH);x.clip();const k=Math.max(CW/im.width,IH/im.height),w=im.width*k,h=im.height*k;x.drawImage(im,cx+(CW-w)/2,cy+(IH-h)/2,w,h);x.restore()}
-    x.fillStyle=e.ok?'#2fb866':'#b54a2a';x.fillRect(cx,cy+IH,CW,6);
-    x.fillStyle='#fff';x.font='26px '+F;wrapTh(x,(e.ok?'✅ ':'⬜ ')+e.text,CW-28,2).forEach((l,li)=>x.fillText(l,cx+14,cy+IH+14+li*34));
-    x.restore()});
-  if(rest.length){let ry=HH+G+rows*CH+G;x.fillStyle='#ffb27a';x.font='700 28px '+F;x.fillText('รายการอื่น (ไม่มีรูป)',P,ry);ry+=46;
-    x.font='26px '+F;rl.forEach(r=>{x.fillStyle=r.ok?'#d7f5e1':'#ffb9a3';r.ls.forEach(l=>{x.fillText(l,P+10,ry);ry+=34});ry+=10})}
-  x.fillStyle='#a58f80';x.font='22px '+F;x.fillText('สร้างโดยแอปใบตรวจสาขา SAO CAFE · '+new Date().toLocaleString('th-TH'),P,cv.height-P-8);
+  y=HH+16;
+  for(const r of rows){
+    if(r.k==='g'){x.fillStyle='#2b1a10';x.fillRect(P,y+4,W-2*P,46);x.fillStyle='#ffb27a';x.font='700 28px '+F;x.fillText(r.t,P+14,y+10);y+=58;continue}
+    const e=r.e;
+    if(r.k==='p'){
+      x.fillStyle='#2b1a10';x.fillRect(P,y,W-2*P,PHH+12);
+      const im=await loadImg(e.src);
+      x.save();x.beginPath();x.rect(P+6,y+6,PW,PHH);x.clip();
+      if(im){const k=Math.max(PW/im.width,PHH/im.height),w=im.width*k,h=im.height*k;x.drawImage(im,P+6+(PW-w)/2,y+6+(PHH-h)/2,w,h)}
+      x.restore();
+      x.fillStyle=e.ok?'#2fb866':'#b54a2a';x.fillRect(P+6+PW,y+6,6,PHH);
+      x.fillStyle='#fff';x.font='700 28px '+F;r.ls.forEach((l,li)=>x.fillText(l,P+PW+28,y+18+li*38));
+    }else{
+      x.fillStyle=e.ok?'#d7f5e1':'#ffb9a3';x.font='26px '+F;r.ls.forEach((l,li)=>x.fillText(l,P+12,y+4+li*36));
+    }
+    y+=r.h}
+  x.fillStyle='#a58f80';x.font='22px '+F;x.fillText('สร้างโดยแอปใบตรวจสาขา SAO CAFE · '+new Date().toLocaleString('th-TH'),P,cv.height-P-6);
   return new Promise(r=>cv.toBlob(r,'image/png'))}
 async function shareReport(blob,text,fname){
   const file=new File([blob],fname,{type:'image/png'});
@@ -2096,7 +2105,7 @@ function prepStatus(){const p=prepGet();const done=Object.keys(p.c).filter(k=>p.
   return {done,items:done>=PREP_N,photo:ph>=PREP_REQ,ph,sent:!!p.sent,ready:done>=PREP_N&&ph>=PREP_REQ&&!!p.sent,p}}
 function prepMeta(){const v=id=>{const e=document.getElementById(id);return e&&e.value?e.value:'-'};
   return ['สาขา: '+v('f-branch')+' ('+v('f-code')+') · วันที่ตรวจ: '+v('f-date'),'ผู้ตรวจ: '+v('f-auditor')+' · ผู้จัดการสาขา: '+v('f-manager'),'ที่อยู่: '+PLAN_ADDR,'ผู้ส่งรายงาน: '+(AUTH.user?AUTH.user.name:'-')+' · '+new Date().toLocaleString('th-TH')]}
-function prepEntries(){const p=prepGet();let i=0;const out=[];PREP_ITEMS.forEach(g=>g.l.forEach(t=>{out.push({text:t,ok:!!p.c[i],src:PH['prep:'+i]||null});i++}));return out}
+function prepEntries(){const p=prepGet();let i=0;const out=[];PREP_ITEMS.forEach(g=>g.l.forEach(t=>{out.push({g:g.g,text:t,ok:!!p.c[i],src:PH['prep:'+i]||null});i++}));return out}
 function prepReport(){const p=prepGet();let i=0;const lines=['🧳 รายงานเตรียมตัวก่อนเดินทางตรวจสาขา'].concat(prepMeta(),['','อุปกรณ์/เอกสารที่เตรียม ('+Object.keys(p.c).filter(k=>p.c[k]).length+'/'+PREP_N+'):']);
   PREP_ITEMS.forEach(g=>g.l.forEach(t=>{lines.push((p.c[i]?'✅ ':'⬜ ')+t+(PH['prep:'+i]?' 📷':''));i++}));
   lines.push('','ภาพรายงานรวมรูปแต่ละชิ้นแนบมาในข้อความนี้','สถานะ: '+(prepStatus().items&&prepStatus().photo?'พร้อมเดินทาง ✅':'ยังไม่ครบ ⛔'));return lines.join('\n')}
