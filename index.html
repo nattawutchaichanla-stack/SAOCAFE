@@ -389,6 +389,26 @@ body{color:var(--ink);background:radial-gradient(110% 55% at 85% -8%,rgba(255,11
 
 .grade-on{opacity:1!important;transform:scale(1.02);box-shadow:0 0 0 2px rgba(255,255,255,.4),0 8px 24px rgba(0,0,0,.45)}
 .grade-off{opacity:.32!important}
+/* owners + settings */
+.navbar{gap:10px}
+#btn-set{width:42px;height:42px;border-radius:50%;border:1px solid var(--edge);background:rgba(255,255,255,.08);color:var(--ink);font-size:18px;cursor:pointer;flex:0 0 auto}
+#btn-set:active{transform:scale(.92)}
+.own-chip{display:none;align-items:center;margin-left:8px;padding:2px 9px;border-radius:999px;background:rgba(255,122,47,.18);border:1px solid rgba(255,160,90,.4);color:#ffd2b0;font-size:11px;font-weight:600;vertical-align:middle;white-space:nowrap}
+#set-modal{position:fixed;inset:0;z-index:200;background:rgba(8,3,1,.72);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);display:flex;align-items:flex-end;justify-content:center;overflow-y:auto;padding:12px}
+@media(min-width:640px){#set-modal{align-items:center}}
+.set-box{width:100%;max-width:520px;max-height:92vh;overflow-y:auto;background:linear-gradient(160deg,#2b160a,#170a04);border:1px solid rgba(255,255,255,.14);border-radius:26px;padding:18px 16px calc(18px + env(safe-area-inset-bottom));box-shadow:0 24px 60px rgba(0,0,0,.6);color:var(--ink)}
+.set-h{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;font-size:16px}
+.set-x{width:40px;height:40px;border-radius:50%;border:1px solid var(--edge);background:rgba(255,255,255,.08);color:var(--ink);font-size:15px;cursor:pointer}
+.set-sub{font-size:12px;color:var(--mut);font-weight:600;margin-bottom:8px}
+.set-chips{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px}
+.set-chip{display:inline-flex;align-items:center;gap:8px;padding:6px 6px 6px 12px;border-radius:999px;background:rgba(255,122,47,.16);border:1px solid rgba(255,160,90,.4);font-size:14px;font-weight:600}
+.set-chip button{width:28px;height:28px;border-radius:50%;border:none;background:rgba(255,255,255,.14);color:var(--ink);cursor:pointer}
+.set-add{display:flex;gap:8px}
+.set-add input{flex:1;min-height:46px;border-radius:999px;border:1px solid var(--edge);background:rgba(0,0,0,.3);color:var(--ink);padding:0 16px;font-family:inherit}
+.set-add button{min-height:46px;padding:0 18px;border-radius:999px;border:1px solid rgba(255,255,255,.28);background:linear-gradient(180deg,#ff8a3d,#e8540c);color:#fff;font-weight:700;font-family:inherit;cursor:pointer}
+.set-row{display:flex;flex-direction:column;gap:6px;padding:10px 0;border-bottom:1px solid rgba(255,255,255,.08);font-size:14px}
+.set-row select{min-height:46px;border-radius:14px;border:1px solid var(--edge);background:rgba(0,0,0,.35);color:var(--ink);padding:0 12px;font-family:inherit;font-size:16px;color-scheme:dark}
+.set-note{margin-top:12px;font-size:11px;color:var(--mut);line-height:1.6}
 </style>
 </head>
 <body>
@@ -832,6 +852,7 @@ async function syncCloud(manual){
   try{
     const rows=await sbList();
     const cloud=new Map(rows.map(x=>[Number(x.id),{t:Date.parse(x.updated_at),del:x.del==='true'}]));
+    const sRow=cloud.get(1);cloud.delete(1);
     const P=pend();
     for(const id of Object.keys(P)){
       const nid=Number(id);
@@ -852,6 +873,7 @@ async function syncCloud(manual){
       else if(lt>c.t+1000&&!history[i]._noimg){await sbPut(history[i])}
     }
     for(const r of history.slice()){if(!cloud.has(r.id)&&!P[r.id]&&!r._noimg){await sbPut(r)}}
+    try{await syncSettings(sRow)}catch(e){}
     history.sort((a,b)=>b.id-a.id);
     saveHist();
     const c=document.getElementById('hist-cnt');if(c)c.textContent=history.length;
@@ -937,7 +959,7 @@ function buildUI(){
   SECTIONS.forEach((s,si)=>{
     const card=document.createElement('div');card.className='sec-card';
     const hdr=document.createElement('div');hdr.className='sec-hdr';
-    hdr.innerHTML=`<div class="sec-dot" style="background:${s.color}"></div><div class="sec-ttl">${s.title}</div><span class="sec-bdg bdg-empty" id="sbdg-${si}">0/${s.items.length}</span><span style="font-size:14px;color:#ccc;transition:transform .2s" id="sch-${si}">▼</span>`;
+    hdr.innerHTML=`<div class="sec-dot" style="background:${s.color}"></div><div class="sec-ttl">${s.title}<span class="own-chip" id="own-${si}"></span></div><span class="sec-bdg bdg-empty" id="sbdg-${si}">0/${s.items.length}</span><span style="font-size:14px;color:#ccc;transition:transform .2s" id="sch-${si}">▼</span>`;
     hdr.onclick=()=>{const b=document.getElementById(`sb-${si}`),ch=document.getElementById(`sch-${si}`),open=b.style.display!=='none';b.style.display=open?'none':'block';ch.style.transform=open?'':'rotate(180deg)'};
     card.appendChild(hdr);
     const body=document.createElement('div');body.className='sec-body';body.id=`sb-${si}`;
@@ -985,7 +1007,7 @@ function handleSave(){
   const u=parseInt(document.getElementById('cnt-u').textContent);if(u>0){showToast(`ยังมี ${u} รายการที่ยังไม่กรอก`);return}
   const branch=document.getElementById('f-branch').value||'ไม่ระบุ',code=document.getElementById('f-code').value||'—',date=document.getElementById('f-date').value,auditor=document.getElementById('f-auditor').value||'—',manager=document.getElementById('f-manager').value||'—',round=document.getElementById('f-round').value||'—';
   let p=0,f=0,n=0;
-  const sections=SECTIONS.map((s,si)=>{let sp=0,sf=0,sn=0;const fails=[];const allItems=[];s.items.forEach((item,ii)=>{const k=`${si}-${ii}`,v=state[k].val,note=state[k].note,imgs=(evidences[k]||[]).map(e=>e.data);const itemTxt=item.t||item;if(v==='P'){sp++;allItems.push({item:itemTxt,val:'P',note,images:imgs})}else if(v==='F'){sf++;fails.push({item:itemTxt,note,images:imgs});allItems.push({item:itemTxt,val:'F',note,images:imgs})}else{sn++;allItems.push({item:itemTxt,val:'NA',note,images:imgs})}});p+=sp;f+=sf;n+=sn;return{title:s.title,color:s.color,p:sp,f:sf,n:sn,total:s.items.length,fails,allItems}});
+  const sections=SECTIONS.map((s,si)=>{let sp=0,sf=0,sn=0;const fails=[];const allItems=[];s.items.forEach((item,ii)=>{const k=`${si}-${ii}`,v=state[k].val,note=state[k].note,imgs=(evidences[k]||[]).map(e=>e.data);const itemTxt=item.t||item;if(v==='P'){sp++;allItems.push({item:itemTxt,val:'P',note,images:imgs})}else if(v==='F'){sf++;fails.push({item:itemTxt,note,images:imgs});allItems.push({item:itemTxt,val:'F',note,images:imgs})}else{sn++;allItems.push({item:itemTxt,val:'NA',note,images:imgs})}});p+=sp;f+=sf;n+=sn;return{title:s.title,owner:ownerOf(s.title),color:s.color,p:sp,f:sf,n:sn,total:s.items.length,fails,allItems}});
   const pct=Math.round(p/(p+f)*100),totalEvs=Object.values(evidences).reduce((a,arr)=>a+arr.length,0);
   history=history.filter(x=>x.id!==editingId);history.unshift({ua:new Date().toISOString(),id:editingId||Date.now(),branch,code,date,auditor,manager,round,p,f,n,pct,result:pct>=90?'Excellent':pct>=80?'Pass':pct>=70?'Watch':'Fail',sections,evidenceCount:totalEvs});
   markPend(history[0].id,'s');editingId=null;saveHist();syncCloud();idbSet('draft_ev',null);
@@ -1034,7 +1056,7 @@ function handleExport(){
     p+=0;f+=0;n+=0;
     const stot=sp+sf; const spct=stot>0?Math.round(sp/stot*100):100; const spass=spct>=80;
     secRows+=`<tr style="background:${no%2===0?'#fafafa':'#fff'}">
-      <td style="padding:10px 14px;font-size:13px"><div style="display:flex;align-items:center;gap:8px"><div style="width:10px;height:10px;border-radius:50%;background:${spass?'#004A22':'#A30918'};flex-shrink:0"></div>${s.title}</div></td>
+      <td style="padding:10px 14px;font-size:13px"><div style="display:flex;align-items:center;gap:8px"><div style="width:10px;height:10px;border-radius:50%;background:${spass?'#004A22':'#A30918'};flex-shrink:0"></div>${s.title}${ownerTag(s)}</div></td>
       <td style="padding:10px 14px;text-align:center;font-size:13px;font-weight:500">${sp}/${s.items.length}</td>
       <td style="padding:10px 14px;text-align:center"><span style="font-size:15px;font-weight:700;color:${spass?'#004A22':'#A30918'}">${spct}%</span></td>
       <td style="padding:10px 14px;text-align:center"><span style="display:inline-block;padding:4px 12px;border-radius:20px;font-size:11px;font-weight:600;background:${spass?'#E8F5E9':'#FFEBEE'};color:${spass?'#004A22':'#A30918'}">${spass?'ผ่าน':'ต้องปรับปรุง'}</span></td>
@@ -1046,7 +1068,7 @@ function handleExport(){
   // Build full checklist rows
   let itemNo=1;
   SECTIONS.forEach((s,si)=>{
-    allItemRows+=`<tr><td colspan="5" style="background:${s.color};color:#fff;font-weight:600;padding:8px 14px;font-size:12px;-webkit-print-color-adjust:exact;print-color-adjust:exact">${s.title}</td></tr>`;
+    allItemRows+=`<tr><td colspan="5" style="background:${s.color};color:#fff;font-weight:600;padding:8px 14px;font-size:12px;-webkit-print-color-adjust:exact;print-color-adjust:exact">${s.title}${ownerTag(s)}</td></tr>`;
     s.items.forEach((item,ii)=>{
       const k=`${si}-${ii}`,v=state[k].val,note=state[k].note,evs=evidences[k]||[];
       const itemTxt=item.t||item;
@@ -1257,7 +1279,7 @@ function renderHist(){
   history.forEach((r,idx)=>{
     const tot=r.p+r.f,pBar=tot>0?Math.round(r.p/tot*100):0,fBar=tot>0?Math.round(r.f/tot*100):0;
     const card=document.createElement('div');card.className='hist-card';
-    card.innerHTML=`<div class="hist-top"><div><div class="hist-branch">${r.branch} <span style="font-size:11px;color:#999;font-weight:400">${r.code}</span></div><div class="hist-meta">${r.date} · ผู้ตรวจ: ${r.auditor} · ${r.round}</div><div style="margin-top:5px;display:flex;gap:6px;align-items:center"><span class="rbadge ${r.result==='Excellent'?'rb-excellent':r.result==='Pass'?'rb-pass':r.result==='Watch'?'rb-watch':'rb-fail'}">${r.result}</span>${r.evidenceCount>0?`<span style="font-size:10px;color:#1565C0;background:#E3F2FD;padding:2px 7px;border-radius:10px;font-weight:600">📷 ${r.evidenceCount} รูป</span>`:''}</div></div><div style="text-align:right"><div class="hist-score ${r.pct>=80?'pass':'fail'}">${r.pct}%</div><div style="font-size:10px;color:#999">P:${r.p} F:${r.f}</div></div></div><div class="hbtns"><button class="hbtn" onclick="exportHistPDF(${idx})">📄 รายงาน PDF</button><button class="hbtn" onclick="editRecord(${idx})">✏️ แก้ไข</button><button class="hbtn danger" onclick="deleteRecord(${idx})" aria-label="ลบ">🗑 ลบ</button></div><div class="hbar-row"><div style="font-size:10px;color:#2E7D32;min-width:26px">P${r.p}</div><div class="hbar-wrap"><div class="hbar-fill" style="background:#4CAF50;width:${pBar}%"></div></div><div style="font-size:10px;color:#D32F2F;min-width:26px">F${r.f}</div><div class="hbar-wrap"><div class="hbar-fill" style="background:#D32F2F;width:${fBar}%"></div></div></div><div id="hdet-${idx}" style="display:none;margin-top:10px;border-top:1px solid #f5f5f5;padding-top:10px">${r.sections.map(s=>`<div class="det-section"><span>${s.title}</span><span>ผ่าน ${s.p}/${s.total} · ไม่ผ่าน ${s.f}</span></div>`).join('')}${r.sections.some(s=>s.fails&&s.fails.length)?`<div style="margin-top:8px"><b style="font-size:11px;color:#888">รายการที่ไม่ผ่าน</b><div style="margin-top:4px">${r.sections.flatMap(s=>(s.fails||[]).map(f=>`<div class="det-fail">${f.item}${f.note?` (${f.note})`:''}<div class="det-imgs">${(f.images||[]).map(img=>`<img src="${img}">`).join('')}</div></div>`)).join('')}</div></div>`:''}</div><button class="expand-btn" id="ebtn-${idx}" onclick="const d=document.getElementById('hdet-${idx}'),b=document.getElementById('ebtn-${idx}'),o=d.style.display!=='none';d.style.display=o?'none':'block';b.textContent=o?'▼ ดูรายละเอียด':'▲ ซ่อน'">▼ ดูรายละเอียด</button>`;
+    card.innerHTML=`<div class="hist-top"><div><div class="hist-branch">${r.branch} <span style="font-size:11px;color:#999;font-weight:400">${r.code}</span></div><div class="hist-meta">${r.date} · ผู้ตรวจ: ${r.auditor} · ${r.round}</div><div style="margin-top:5px;display:flex;gap:6px;align-items:center"><span class="rbadge ${r.result==='Excellent'?'rb-excellent':r.result==='Pass'?'rb-pass':r.result==='Watch'?'rb-watch':'rb-fail'}">${r.result}</span>${r.evidenceCount>0?`<span style="font-size:10px;color:#1565C0;background:#E3F2FD;padding:2px 7px;border-radius:10px;font-weight:600">📷 ${r.evidenceCount} รูป</span>`:''}</div></div><div style="text-align:right"><div class="hist-score ${r.pct>=80?'pass':'fail'}">${r.pct}%</div><div style="font-size:10px;color:#999">P:${r.p} F:${r.f}</div></div></div><div class="hbtns"><button class="hbtn" onclick="exportHistPDF(${idx})">📄 รายงาน PDF</button><button class="hbtn" onclick="editRecord(${idx})">✏️ แก้ไข</button><button class="hbtn danger" onclick="deleteRecord(${idx})" aria-label="ลบ">🗑 ลบ</button></div><div class="hbar-row"><div style="font-size:10px;color:#2E7D32;min-width:26px">P${r.p}</div><div class="hbar-wrap"><div class="hbar-fill" style="background:#4CAF50;width:${pBar}%"></div></div><div style="font-size:10px;color:#D32F2F;min-width:26px">F${r.f}</div><div class="hbar-wrap"><div class="hbar-fill" style="background:#D32F2F;width:${fBar}%"></div></div></div><div id="hdet-${idx}" style="display:none;margin-top:10px;border-top:1px solid #f5f5f5;padding-top:10px">${r.sections.map(s=>`<div class="det-section"><span>${s.title}${ownerTag(s)}</span><span>ผ่าน ${s.p}/${s.total} · ไม่ผ่าน ${s.f}</span></div>`).join('')}${r.sections.some(s=>s.fails&&s.fails.length)?`<div style="margin-top:8px"><b style="font-size:11px;color:#888">รายการที่ไม่ผ่าน</b><div style="margin-top:4px">${r.sections.flatMap(s=>(s.fails||[]).map(f=>`<div class="det-fail">${f.item}${f.note?` (${f.note})`:''}<div class="det-imgs">${(f.images||[]).map(img=>`<img src="${img}">`).join('')}</div></div>`)).join('')}</div></div>`:''}</div><button class="expand-btn" id="ebtn-${idx}" onclick="const d=document.getElementById('hdet-${idx}'),b=document.getElementById('ebtn-${idx}'),o=d.style.display!=='none';d.style.display=o?'none':'block';b.textContent=o?'▼ ดูรายละเอียด':'▲ ซ่อน'">▼ ดูรายละเอียด</button>`;
     el.appendChild(card);
   });
 }
@@ -1323,7 +1345,7 @@ function renderSummary(){
       <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px">
         <div style="display:flex;align-items:center;gap:6px">
           <div style="width:8px;height:8px;border-radius:50%;background:${s.color}"></div>
-          <span style="font-size:12px;font-weight:500;color:#212121">${s.title}</span>
+          <span style="font-size:12px;font-weight:500;color:#212121">${s.title}${ownerTag(s)}</span>
         </div>
         <div style="display:flex;align-items:center;gap:8px">
           <span style="font-size:11px;color:#888">ผ่าน ${s.p}/${s.total}</span>
@@ -1366,7 +1388,7 @@ function printSummary(){
   const isWatch = pct >= 70 && pct < 80;
   let secRows = (latest.sections||[]).map(s=>{
     const tot=s.p+s.f; const sPct=tot>0?Math.round(s.p/tot*100):100; const sPass=sPct>=80;
-    return `<tr><td style="padding:8px 10px;font-size:12px;display:flex;align-items:center;gap:6px"><span style="width:8px;height:8px;border-radius:50%;background:${s.color};display:inline-block"></span>${s.title}</td><td style="padding:8px 10px;text-align:center;font-size:12px">${s.p}/${s.total}</td><td style="padding:8px 10px;text-align:center;font-size:12px;font-weight:700;color:${sPass?'#2E7D32':'#D32F2F'}">${sPct}%</td><td style="padding:8px 10px;text-align:center"><span style="font-size:11px;padding:2px 8px;border-radius:10px;background:${sPass?'#E8F5E9':'#FFEBEE'};color:${sPass?'#2E7D32':'#D32F2F'};font-weight:600">${sPass?'ผ่าน':'ต้องปรับปรุง'}</span></td></tr>`;
+    return `<tr><td style="padding:8px 10px;font-size:12px;display:flex;align-items:center;gap:6px"><span style="width:8px;height:8px;border-radius:50%;background:${s.color};display:inline-block"></span>${s.title}${ownerTag(s)}</td><td style="padding:8px 10px;text-align:center;font-size:12px">${s.p}/${s.total}</td><td style="padding:8px 10px;text-align:center;font-size:12px;font-weight:700;color:${sPass?'#2E7D32':'#D32F2F'}">${sPct}%</td><td style="padding:8px 10px;text-align:center"><span style="font-size:11px;padding:2px 8px;border-radius:10px;background:${sPass?'#E8F5E9':'#FFEBEE'};color:${sPass?'#2E7D32':'#D32F2F'};font-weight:600">${sPass?'ผ่าน':'ต้องปรับปรุง'}</span></td></tr>`;
   }).join('');
 
   const html = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>สรุปผู้บริหาร - ${latest.branch}</title>
@@ -1583,7 +1605,7 @@ function exportHistPDF(idx){
     const tot=s.p+s.f; const sPct=tot>0?Math.round(s.p/tot*100):100; const sPass=sPct>=80;
     return `<tr>
       <td style="padding:8px 10px;font-size:12px">
-        <span style="width:8px;height:8px;border-radius:50%;background:${s.color};display:inline-block;margin-right:6px"></span>${s.title}
+        <span style="width:8px;height:8px;border-radius:50%;background:${s.color};display:inline-block;margin-right:6px"></span>${s.title}${ownerTag(s)}
       </td>
       <td style="padding:8px 10px;text-align:center;font-size:12px">${s.p}/${s.total}</td>
       <td style="padding:8px 10px;text-align:center;font-size:12px;font-weight:700;color:${sPass?'#2E7D32':'#D32F2F'}">${sPct}%</td>
@@ -1666,7 +1688,7 @@ function exportHistPDF(idx){
     <tbody>${(()=>{
       let rows=''; let no=1;
       (r.sections||[]).forEach(s=>{
-        rows+=`<tr><td colspan="5" style="background:${s.color};color:#fff;font-weight:bold;padding:6px 10px;font-size:11px">${s.title}</td></tr>`;
+        rows+=`<tr><td colspan="5" style="background:${s.color};color:#fff;font-weight:bold;padding:6px 10px;font-size:11px">${s.title}${ownerTag(s)}</td></tr>`;
         const items=s.allItems||s.fails||[];
         items.forEach(item=>{
           const v=item.val||'P';
@@ -1845,12 +1867,12 @@ setTimeout(loadDraft,100);
       pass:['✅ ผ่านมาตรฐาน','มีจุดปรับปรุงเล็กน้อย ให้ผู้จัดการสาขาแก้ไขรายการที่ไม่ผ่านก่อนรอบตรวจถัดไป'],
       watch:['⚠️ ต้องติดตามในรอบถัดไป','กำหนดผู้รับผิดชอบ วันแก้ไข และวันตรวจซ้ำของแต่ละรายการที่ไม่ผ่าน'],
       fail:['❌ ต้องแก้ทันทีและรีตรวจ','แจ้งผู้จัดการสาขาแก้ไขทันที พร้อมส่งหลักฐานการแก้ไข และนัดตรวจซ้ำ (คะแนนต่ำกว่า 70% หรือมีข้อ Critical)']}[g];
-    const fails=(l.sections||[]).flatMap(s=>(s.fails||[]).map(f=>({sec:s.title,item:f.item,note:f.note})));
+    const fails=(l.sections||[]).flatMap(s=>(s.fails||[]).map(f=>({sec:s.title,owner:s.owner||ownerOf(s.title)||'ยังไม่กำหนดผู้รับผิดชอบ',item:f.item,note:f.note})));
     R.style.display='block';
     R.style.background=g==='fail'?'rgba(244,67,54,.16)':g==='watch'?'rgba(255,152,0,.16)':g==='pass'?'rgba(76,175,80,.16)':'rgba(80,160,255,.16)';
     R.style.border='1px solid rgba(255,255,255,.14)';
     R.innerHTML='<div style="font-weight:700;margin-bottom:4px">'+msg[0]+'</div><div>'+msg[1]+'</div>'+
-      (fails.length?'<div style="margin-top:8px;font-weight:600">รายการที่ต้องแก้ไข ('+fails.length+')</div><ul style="margin:4px 0 0 18px;padding:0">'+fails.slice(0,10).map(f=>'<li style="margin:2px 0">'+esc(f.item)+(f.note?' — <i>'+esc(f.note)+'</i>':'')+'</li>').join('')+(fails.length>10?'<li>… และอีก '+(fails.length-10)+' รายการ (ดูในประวัติ)</li>':'')+'</ul>':'<div style="margin-top:6px">ไม่มีรายการที่ไม่ผ่าน 🎉</div>')};
+      failsHtml(fails)};
   // 7) history: search box + labelled buttons
   const list=$('hist-list');
   if(list&&!$('hist-search')){
@@ -1859,6 +1881,65 @@ setTimeout(loadDraft,100);
     list.parentNode.insertBefore(s,list)}
   updateStats();
 })();
+
+// ===== OWNERS: ผู้รับผิดชอบรายหมวด (ทีมเทรน) =====
+const OWN_DEF={members:['โจ','แสตมป์','ตอง'],map:{},ua:null};
+function escH(s){return String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function getOwners(){const o=lsGet('cc_owners','null');return o&&Array.isArray(o.members)?o:JSON.parse(JSON.stringify(OWN_DEF))}
+function setOwners(o,fromCloud){
+  try{localStorage.setItem('cc_owners',JSON.stringify(o))}catch(e){}
+  paintOwners();if(!fromCloud)syncCloud()}
+function ownerOf(title){return ((getOwners().map)||{})[title]||''}
+function ownerTag(s){const n=(s&&s.owner)||ownerOf(s&&s.title);return n?' · 👤 '+escH(n):''}
+function paintOwners(){
+  SECTIONS.forEach((s,si)=>{const e=document.getElementById('own-'+si);if(!e)return;const n=ownerOf(s.title);e.textContent=n?'👤 '+n:'';e.style.display=n?'inline-flex':'none'})}
+function failsHtml(fails){
+  if(!fails.length)return '<div style="margin-top:6px">ไม่มีรายการที่ไม่ผ่าน 🎉</div>';
+  const g={};fails.forEach(f=>{(g[f.owner]=g[f.owner]||[]).push(f)});
+  return '<div style="margin-top:8px;font-weight:600">รายการที่ต้องแก้ไข ('+fails.length+') — แยกตามผู้รับผิดชอบ</div>'+
+    Object.keys(g).map(n=>'<div style="margin-top:8px"><b>👤 '+escH(n)+'</b> <span style="opacity:.75">('+g[n].length+' ข้อ)</span><ul style="margin:4px 0 0 18px;padding:0">'+
+      g[n].slice(0,10).map(f=>'<li style="margin:2px 0">'+escH(f.item)+(f.note?' — <i>'+escH(f.note)+'</i>':'')+'</li>').join('')+
+      (g[n].length>10?'<li>… และอีก '+(g[n].length-10)+' รายการ</li>':'')+'</ul></div>').join('')}
+async function syncSettings(sRow){
+  const S=getOwners();const lt=Date.parse(S.ua||'')||0;
+  if(sRow&&sRow.t>lt+1000){const d=await sbGet(1);if(d&&d.settings){setOwners({members:d.members||OWN_DEF.members,map:d.map||{},ua:d.ua},true);return}}
+  if((!sRow&&S.ua)||(sRow&&lt>sRow.t+1000)){await sbPut({id:1,settings:true,members:S.members,map:S.map,ua:S.ua})}}
+function openSettings(){
+  let m=document.getElementById('set-modal');if(m)m.remove();
+  m=document.createElement('div');m.id='set-modal';m.setAttribute('role','dialog');m.setAttribute('aria-modal','true');
+  document.body.appendChild(m);document.body.style.overflow='hidden';
+  const close=()=>{m.remove();document.body.style.overflow=''};
+  m.addEventListener('click',e=>{if(e.target===m)close()});
+  const save=o=>{o.ua=new Date().toISOString();setOwners(o)};
+  function draw(){
+    const O=getOwners();
+    m.innerHTML='<div class="set-box"><div class="set-h"><b>⚙️ ตั้งค่าผู้รับผิดชอบรายหมวด</b><button type="button" class="set-x" aria-label="ปิด">✕</button></div>'+
+      '<div class="set-sub">ทีมเทรนที่ดูแล</div><div class="set-chips">'+O.members.map((n,i)=>'<span class="set-chip">👤 '+escH(n)+'<button type="button" data-rm="'+i+'" aria-label="ลบ '+escH(n)+'">✕</button></span>').join('')+'</div>'+
+      '<div class="set-add"><input id="set-new" type="text" placeholder="เพิ่มชื่อ เช่น ชื่อเล่น" maxlength="30"><button type="button" id="set-addb">+ เพิ่ม</button></div>'+
+      '<div class="set-sub" style="margin-top:14px">เลือกผู้ดูแลแต่ละหมวด</div>'+
+      SECTIONS.map((s,si)=>'<label class="set-row"><span>'+escH(s.title)+'</span><select data-si="'+si+'"><option value="">— ยังไม่กำหนด —</option>'+O.members.map(n=>'<option'+((O.map[s.title]===n)?' selected':'')+'>'+escH(n)+'</option>').join('')+'</select></label>').join('')+
+      '<div class="set-note">บันทึกอัตโนมัติ และแชร์ให้ทุกเครื่องผ่านส่วนกลาง · ใบตรวจที่บันทึกจะจดชื่อผู้รับผิดชอบไว้ในแต่ละหมวด</div></div>';
+    m.querySelector('.set-x').onclick=close;
+    m.querySelectorAll('[data-rm]').forEach(b=>b.onclick=()=>{const O2=getOwners();const n=O2.members[+b.dataset.rm];
+      if(!confirm('ลบ "'+n+'" ออกจากรายชื่อ? (หมวดที่ให้ดูแลอยู่จะกลับเป็นยังไม่กำหนด)'))return;
+      O2.members.splice(+b.dataset.rm,1);Object.keys(O2.map).forEach(t=>{if(O2.map[t]===n)delete O2.map[t]});save(O2);draw()});
+    const add=()=>{const v=m.querySelector('#set-new').value.trim();if(!v)return;const O2=getOwners();
+      if(O2.members.includes(v)){showToast('มีชื่อนี้อยู่แล้ว');return}O2.members.push(v);save(O2);draw()};
+    m.querySelector('#set-addb').onclick=add;
+    m.querySelector('#set-new').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();add()}});
+    m.querySelectorAll('select[data-si]').forEach(sel=>sel.onchange=()=>{const O2=getOwners();const t=SECTIONS[+sel.dataset.si].title;
+      if(sel.value)O2.map[t]=sel.value;else delete O2.map[t];save(O2)});
+  }
+  draw();
+}
+(function(){
+  const nav=document.querySelector('.navbar');
+  if(nav&&!document.getElementById('btn-set')){
+    const b=document.createElement('button');b.id='btn-set';b.type='button';b.setAttribute('aria-label','ตั้งค่าผู้รับผิดชอบ');b.textContent='⚙️';b.onclick=openSettings;nav.appendChild(b)}
+  document.addEventListener('keydown',e=>{if(e.key==='Escape'){const m=document.getElementById('set-modal');if(m){m.remove();document.body.style.overflow=''}}});
+  const _b=buildUI;buildUI=function(){_b();paintOwners()};paintOwners();
+})();
+
 
 ['f-branch','f-code','f-date','f-auditor','f-manager','f-round'].forEach(id=>{const e=document.getElementById(id);if(e)e.addEventListener('input',autoSave)});
 </script>
