@@ -39,6 +39,8 @@ body{font-family:'Sarabun',sans-serif;background:#F5F5F5;color:#212121}
 .info-field{background:#fff;border:1px solid #eee;border-radius:8px;padding:8px 10px}
 .info-field label{font-size:10px;color:#999;display:block;margin-bottom:3px;font-weight:600}
 .info-field input{width:100%;font-size:12px;border:none;background:transparent;color:#212121;outline:none;font-family:inherit}
+.info-field select{width:100%;font-size:12px;border:none;background:transparent;color:inherit;outline:none;font-family:inherit;padding:2px 0;min-height:26px}
+.info-field select option{color:#212121;background:#fff}
 .info-field input::placeholder{color:#ccc}
 .sum-bar{background:#fff;border:1px solid #eee;border-radius:12px;padding:12px 16px;margin-bottom:14px;display:flex;align-items:center;gap:12px;flex-wrap:wrap}
 .sum-item{display:flex;align-items:center;gap:5px}
@@ -549,7 +551,7 @@ html.has-bg #gate{background:linear-gradient(rgba(8,3,1,var(--app-dim,0)),rgba(8
       <div class="prog-wrap"><div class="prog-bar"><div class="prog-fill" id="prog-fill" style="width:0%"></div></div><div class="prog-txt" id="prog-txt">0%</div></div>
     </div>
     <div class="info-grid">
-      <div class="info-field"><label>ชื่อสาขา</label><input type="text" placeholder="กรอกชื่อสาขา" id="f-branch"></div>
+      <div class="info-field"><label>ชื่อสาขา</label><select id="f-branch"><option value="">— เลือกสาขา —</option><option value="รังสรรค์ สาขาบางซ่อน" data-code="RS002">รังสรรค์ สาขาบางซ่อน (RS002)</option><option value="รังสรรค์ สาขา SCG" data-code="RS003">รังสรรค์ สาขา SCG (RS003)</option><option value="RANGSAN สาขา สุวรรณภูมิ" data-code="RS004">RANGSAN สาขา สุวรรณภูมิ (RS004)</option><option value="ชาว คาเฟ่ สาขาบางซื่อ" data-code="SA001">ชาว คาเฟ่ สาขาบางซื่อ (SA001)</option><option value="ชาว คาเฟ่ สาขาโยธินฯ" data-code="SA005">ชาว คาเฟ่ สาขาโยธินฯ (SA005)</option><option value="ชาว คาเฟ่ ศูนย์ราชการ" data-code="SA007">ชาว คาเฟ่ ศูนย์ราชการ (SA007)</option><option value="ชาว คาเฟ่ ร้อยเอ็ด" data-code="SA008">ชาว คาเฟ่ ร้อยเอ็ด (SA008)</option><option value="ชาว คาเฟ่ เซ็นทรัลมารีน่า" data-code="SA009">ชาว คาเฟ่ เซ็นทรัลมารีน่า (SA009)</option><option value="ชาว คาเฟ่ สาขาสำโรง" data-code="SA010">ชาว คาเฟ่ สาขาสำโรง (SA010)</option><option value="ชาว คาเฟ่ สาขากิ่งแก้ว" data-code="SA011">ชาว คาเฟ่ สาขากิ่งแก้ว (SA011)</option><option value="ชาวคาเฟ่ สาขานิคมพัฒนา" data-code="SA012">ชาวคาเฟ่ สาขานิคมพัฒนา (SA012)</option><option value="ร้านชาวคาเฟ่ สาขา ราม2" data-code="SAO019">ร้านชาวคาเฟ่ สาขา ราม2 (SAO019)</option></select></div>
       <div class="info-field"><label>รหัสสาขา</label><input type="text" placeholder="RS-001" id="f-code"></div>
       <div class="info-field"><label>วันที่ตรวจ</label><input type="date" id="f-date"></div>
       <div class="info-field"><label>ผู้ตรวจ</label><input type="text" placeholder="ชื่อผู้ตรวจ" id="f-auditor"></div>
@@ -1723,7 +1725,7 @@ function loadDraft(){
   try{
     const d=JSON.parse(localStorage.getItem('cc_draft')||'null');
     if(!d)return;
-    if(d.branch)document.getElementById('f-branch').value=d.branch;
+    if(d.branch)setBranch(d.branch);
     if(d.code)document.getElementById('f-code').value=d.code;
     if(d.date)document.getElementById('f-date').value=d.date;
     if(d.auditor)document.getElementById('f-auditor').value=d.auditor;
@@ -1782,7 +1784,7 @@ function editRecord(idx){
   const r = history[idx];
   if(!r){return;}
   if(r._noimg){showToast('⏳ กำลังโหลดรูปจากส่วนกลาง กรุณาออนไลน์แล้วลองใหม่');syncCloud();return;}
-  document.getElementById('f-branch').value = r.branch||'';
+  setBranch(r.branch||'');
   document.getElementById('f-code').value = r.code||'';
   document.getElementById('f-date').value = r.date||'';
   document.getElementById('f-auditor').value = r.auditor||'';
@@ -2565,7 +2567,10 @@ startAuth();
 
 
 
-['f-branch','f-code','f-date','f-auditor','f-manager','f-round'].forEach(id=>{const e=document.getElementById(id);if(e)e.addEventListener('input',autoSave)});
+
+function setBranch(v){const e=document.getElementById('f-branch');if(!e)return;if(v&&![...e.options].some(o=>o.value===v)){const o=document.createElement('option');o.value=v;o.textContent=v;e.appendChild(o)}e.value=v||''}
+(function(){const e=document.getElementById('f-branch');if(!e)return;e.addEventListener('change',()=>{const o=e.selectedOptions[0],c=document.getElementById('f-code');if(o&&o.dataset.code&&c){c.value=o.dataset.code}if(c)c.dispatchEvent(new Event('input'))})})();
+['f-branch','f-code','f-date','f-auditor','f-manager','f-round'].forEach(id=>{const e=document.getElementById(id);if(e){e.addEventListener('input',autoSave);e.addEventListener('change',autoSave)}});
 </script>
 
 <div id="img-viewer-wrap" style="display:none;position:sticky;bottom:0;left:0;right:0;z-index:500;padding:10px;background:rgba(0,0,0,.0)">
