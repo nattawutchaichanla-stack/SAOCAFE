@@ -479,6 +479,10 @@ html.has-bg #gate{background:linear-gradient(rgba(8,3,1,var(--app-dim,0)),rgba(8
 .prep-act{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:6px}
 .prep-act button,.prep-rst{min-height:44px;padding:0 14px;border-radius:999px;border:1px solid rgba(255,255,255,.16);background:rgba(255,255,255,.08);color:#f3e9e0;font:600 13px inherit;font-family:inherit;cursor:pointer}
 .prep-rst{margin-top:10px;opacity:.8}
+
+.plan-b{margin:10px 0 2px;padding:8px 10px;border-radius:14px;border:1px solid rgba(255,255,255,.08)}
+.plan-b.now{border-color:#ff8a3d;background:rgba(255,138,61,.08)}
+.plan-t{font-size:13px;color:#ffb27a}.plan-t b{color:#f3e9e0;margin-left:4px}
 </style>
 </head>
 <body>
@@ -2069,6 +2073,37 @@ function renderPrep(){
 async function prepClear(){prepSet({c:{},sent:null,by:'',n:0});PREP_PH=[];await idbSet('prep_ph',null);renderPrep()}
 renderPrep();prepLoadPh();
 
+
+// ===== PLAN: แผนงานวันตรวจ สาขาพัทยา 08:00–14:00 =====
+const PLAN=[
+ {t:'08:00',e:'08:15',h:'ถึงสาขา · เช็กอิน',d:['แจ้งผู้จัดการสาขาว่าถึงแล้ว','ถ่ายรูปหน้าร้าน/ป้ายร้าน ก่อนเริ่มงาน','ส่งข้อความเช็กอินลงกลุ่ม']},
+ {t:'08:15',e:'08:45',h:'ประชุมเปิดงาน + เอกสารสัญญา',d:['ชี้แจงแผนวันนี้กับผู้จัดการและพนักงาน','ตรวจเอกสารตามหมวด 📄 ตามสัญญาแฟรนไชส์ (ใบอนุญาต/ป้าย/ประกัน/รายงาน)','เดินดูภาพรวมร้านก่อนเริ่มตรวจละเอียด']},
+ {t:'08:45',e:'09:30',h:'ตรวจเครื่องบด + น้ำก่อนเปลี่ยนอุปกรณ์',d:['ถ่ายรูป/วิดีโอเครื่องบดเดิม (สภาพ เสียง การบด) ก่อนเปลี่ยน','วัดน้ำกรองด้วยเครื่องวัดน้ำ จดค่าที่ได้','ถ่ายรูปค่าที่วัดและจุดกรองน้ำ']},
+ {t:'09:30',e:'10:30',h:'งานช่าง: เปลี่ยน/ซ่อมอุปกรณ์',d:['ติดตั้งเครื่องบด DF-83 ตัวใหม่ 1 ตัว','เปลี่ยนซีลยาง VBM 2 ชิ้น','ล้างเครื่องบดด้วยผงเม็ดทำความสะอาด 1 กระปุก','ทดสอบบดและชงเทสต์ ปรับความละเอียดให้ได้มาตรฐาน','ถ่ายรูปหลังติดตั้งเสร็จ (ก่อน-หลัง)']},
+ {t:'10:30',e:'11:30',h:'ตรวจมาตรฐานเครื่องดื่ม',d:['ให้พนักงานชงเมนูหลักตามสูตรมาตรฐาน ตรวจปริมาณ/อุณหภูมิ/หน้าตา','ชิมและให้คะแนน ลงใบตรวจหมวดเครื่องดื่ม','ถ่ายรูปเมนูที่ตรวจเป็นหลักฐาน']},
+ {t:'11:30',e:'12:30',h:'ตรวจการบริการ + ความสะอาดช่วงลูกค้า',d:['สังเกตการต้อนรับ/ความเร็ว/การพูดจาของพนักงาน','ตรวจความสะอาด สุขอนามัย พื้น เคาน์เตอร์ ห้องน้ำ','ตรวจการตลาด ป้าย โปรโมชัน']},
+ {t:'12:30',e:'13:15',h:'ตรวจวัตถุดิบ/สต็อก + พักทานข้าว',d:['เช็กวันหมดอายุ การเก็บ อุณหภูมิตู้เย็น/ตู้แช่','เทียบสต็อกจริงกับระบบ (ถ้ามี)','พักทานข้าวช่วงเวลานี้ได้']},
+ {t:'13:15',e:'13:45',h:'ทำความสะอาดหลังงาน + สรุปกับผู้จัดการ',d:['ดูดฝุ่น/เก็บกวาดบริเวณที่ทำงานช่าง','สรุปผลตรวจและข้อที่ต้องแก้กับผู้จัดการสาขา','ถ่ายรูปหลักฐานข้อที่ไม่ผ่านที่ยังไม่ได้ถ่าย']},
+ {t:'13:45',e:'14:00',h:'บันทึกใบตรวจ + รายงานลงกลุ่ม + เก็บของ',d:['ตรวจว่ากรอกครบทุกข้อ แล้วกด บันทึกผลการตรวจ','ส่งสรุปผลและรูปลงกลุ่ม','เก็บอุปกรณ์ทั้งหมดตามรายการ นับครบก่อนออก']}];
+function planGet(){const p=lsGet('cc_plan','null');return p&&p.d?p:{d:{}}}
+function planNow(){const n=new Date(),m=n.getHours()*60+n.getMinutes();
+  return PLAN.findIndex(b=>{const a=b.t.split(':'),z=b.e.split(':');return m>=+a[0]*60+ +a[1]&&m<+z[0]*60+ +z[1]})}
+function renderPlan(){
+  let c=document.getElementById('plan-card');
+  if(!c){c=document.createElement('div');c.id='plan-card';const sc=document.getElementById('sec-container');sc.parentNode.insertBefore(c,sc)}
+  const p=planGet();let tot=0,dn=0;PLAN.forEach((b,bi)=>b.d.forEach((_,di)=>{tot++;if(p.d[bi+'-'+di])dn++}));
+  const now=planNow();c.className='prep-card plan-card';
+  c.innerHTML='<div class="prep-h"><b>🗓️ แผนงานวันตรวจ · สาขาพัทยา</b><span class="prep-badge '+(dn===tot?'ok':'no')+'">'+dn+'/'+tot+'</span></div>'+
+   '<div class="prep-sub">08:00 – 14:00 · ติ๊กเมื่อทำเสร็จแต่ละข้อ'+(now>=0?' · <b style="color:#ffb27a">ตอนนี้: '+PLAN[now].t+' '+escH(PLAN[now].h)+'</b>':'')+'</div>'+
+   '<details class="prep-det"><summary>ดูแผนทั้งวัน</summary>'+
+   PLAN.map((b,bi)=>'<div class="plan-b'+(bi===now?' now':'')+'"><div class="plan-t">'+b.t+' – '+b.e+' <b>'+escH(b.h)+'</b></div>'+
+    b.d.map((x,di)=>'<label class="prep-it"><input type="checkbox" data-pl="'+bi+'-'+di+'"'+(p.d[bi+'-'+di]?' checked':'')+'><span>'+escH(x)+'</span></label>').join('')+'</div>').join('')+
+   '<div class="set-note" style="margin:8px 0">หมายเหตุ: เวลาออกเดินทางจากกรุงเทพฯ ควรเผื่อ 2–3 ชั่วโมงก่อนถึงสาขาตอน 08:00</div>'+
+   '<button type="button" id="plan-rst" class="prep-rst">↺ ล้างติ๊กแผนงาน</button></details>';
+  c.querySelectorAll('[data-pl]').forEach(e=>e.onchange=()=>{if(!AUTH.user)return;const q=planGet();q.d[e.dataset.pl]=e.checked?1:0;try{localStorage.setItem('cc_plan',JSON.stringify(q))}catch(x){}renderPlan();const d=document.querySelector('#plan-card details');if(d)d.open=true});
+  c.querySelector('#plan-rst').onclick=()=>{if(!confirm('ล้างติ๊กแผนงานทั้งหมด?'))return;try{localStorage.setItem('cc_plan',JSON.stringify({d:{}}))}catch(x){}renderPlan()}}
+renderPlan();setInterval(()=>{const d=document.querySelector('#plan-card details');if(d&&!d.open)renderPlan()},300000);
+
 // ===== BACKGROUND: พื้นหลังแอป (ตั้งค่าได้ แชร์ทุกเครื่อง) =====
 const BG_PRESETS=[
  {k:'ember',n:'ส้มไฟ',c:'radial-gradient(110% 55% at 85% -8%,rgba(255,110,30,.28),transparent 62%),radial-gradient(90% 50% at -10% 35%,rgba(130,55,12,.4),transparent 60%),linear-gradient(180deg,#1a0b04,#0d0502 70%)'},
@@ -2248,7 +2283,7 @@ async function startAuth(){
     const rem={};SECTIONS.forEach((s,si)=>s.items.forEach((_,ii)=>{if(state[si+'-'+ii].val===null){const n=ownerOf(s.title)||'ยังไม่กำหนด';rem[n]=(rem[n]||0)+1}}));
     const tot=Object.values(rem).reduce((a,b)=>a+b,0);
     if(tot>0){showToast('ยังเหลือ '+Object.entries(rem).map(e=>e[0]+' '+e[1]).join(' · ')+' ข้อ');window.jumpNext();return}
-    const ua0=history[0]&&history[0].ua;_hs();if(history[0]&&history[0].ua!==ua0&&prepStatus().ready)prepClear()};
+    const ua0=history[0]&&history[0].ua;_hs();if(history[0]&&history[0].ua!==ua0){try{localStorage.setItem('cc_plan',JSON.stringify({d:{}}));renderPlan()}catch(x){}if(prepStatus().ready)prepClear()}};
   const _us=updateStats;updateStats=function(){_us();if(!AUTH.user)return;applyPerms();
     if(AUTH.user.role==='member'){let mine=0,done=0;SECTIONS.forEach((s,si)=>{if(!canTick(si))return;s.items.forEach((_,ii)=>{mine++;if(state[si+'-'+ii].val!==null)done++})});
       const t=$g('qtxt'),n=$g('qnext'),f=$g('qfill');
