@@ -480,6 +480,7 @@ html.has-bg #gate{background:linear-gradient(rgba(8,3,1,var(--app-dim,0)),rgba(8
 .prep-act button,.prep-rst{min-height:44px;padding:0 14px;border-radius:999px;border:1px solid rgba(255,255,255,.16);background:rgba(255,255,255,.08);color:#f3e9e0;font:600 13px inherit;font-family:inherit;cursor:pointer}
 .prep-rst{margin-top:10px;opacity:.8}
 
+.plan-addr{font-size:13px;margin:2px 0 6px;color:#e8d9cc}
 .plan-map{display:flex;align-items:center;justify-content:center;min-height:46px;margin:2px 0 6px;border-radius:999px;background:linear-gradient(180deg,#ff8a3d,#e8540c);color:#fff;font-weight:700;font-size:14px;text-decoration:none}
 .plan-b{margin:10px 0 2px;padding:8px 10px;border-radius:14px;border:1px solid rgba(255,255,255,.08)}
 .plan-b.now{border-color:#ff8a3d;background:rgba(255,138,61,.08)}
@@ -2039,7 +2040,7 @@ function prepStatus(){const p=prepGet();const done=Object.keys(p.c).filter(k=>p.
 function prepReport(){
   const p=prepGet();const v=id=>{const e=document.getElementById(id);return e&&e.value?e.value:'-'};
   let i=0;const lines=['🧳 รายงานเตรียมตัวก่อนเดินทางตรวจสาขา',
-   'สาขา: '+v('f-branch')+' ('+v('f-code')+')','วันที่ตรวจ: '+v('f-date'),'ผู้ตรวจ: '+v('f-auditor'),'ผู้จัดการสาขา: '+v('f-manager'),'แผนที่: '+PLAN_MAP,
+   'สาขา: '+v('f-branch')+' ('+v('f-code')+')','วันที่ตรวจ: '+v('f-date'),'ผู้ตรวจ: '+v('f-auditor'),'ผู้จัดการสาขา: '+v('f-manager'),'ที่อยู่: '+PLAN_ADDR,'แผนที่: '+PLAN_MAP,
    'ผู้ส่งรายงาน: '+(AUTH.user?AUTH.user.name:'-'),'เวลา: '+new Date().toLocaleString('th-TH'),'','อุปกรณ์/เอกสารที่เตรียม ('+Object.keys(p.c).filter(k=>p.c[k]).length+'/'+PREP_N+'):'];
   PREP_ITEMS.forEach(g=>g.l.forEach(t=>{lines.push((p.c[i]?'✅ ':'⬜ ')+t);i++}));
   lines.push('','รูปอุปกรณ์: แนบ '+PREP_PH.length+' รูป (ส่งในกลุ่มพร้อมข้อความนี้)','สถานะ: พร้อมเดินทาง ✅');return lines.join('\n')}
@@ -2077,7 +2078,9 @@ renderPrep();prepLoadPh();
 
 // ===== PLAN: แผนงานวันตรวจ สาขาพัทยา 08:00–14:00 =====
 const PLAN_MAP='https://maps.app.goo.gl/4rSgspZNYpD3q4938?g_st=ic';
+const PLAN_ADDR='78/54 เมืองพัทยา อ.บางละมุง จ.ชลบุรี 20260';
 const PLAN=[
+ {t:'05:30',e:'08:00',h:'เตรียมออก + เดินทางไปพัทยา',d:['ส่งรายงานเตรียมก่อนเดินทางลงกลุ่มแล้ว (การ์ดต้องขึ้น ✅ พร้อมเดินทาง)','ขนอุปกรณ์ขึ้นรถและนับครบ 6 รายการ (DF-83, ซีลยาง VBM ×2, เครื่องดูดฝุ่น, อุปกรณ์ช่าง, ผงเม็ดทำความสะอาด, เครื่องวัดน้ำกรอง) ยึดกล่องเครื่องบดไม่ให้กระแทก','ออกจากกรุงเทพฯ ไม่เกิน 05:30 (ระยะทางราว 2–2.5 ชม. เผื่อรถติดและแวะพัก)','ถึงสาขาก่อน 08:00 ประมาณ 10–15 นาที']},
  {t:'08:00',e:'08:15',h:'ถึงสาขา · เช็กอิน',d:['แจ้งผู้จัดการสาขาว่าถึงแล้ว','ถ่ายรูปหน้าร้าน/ป้ายร้าน ก่อนเริ่มงาน','ส่งข้อความเช็กอินลงกลุ่ม']},
  {t:'08:15',e:'08:45',h:'ประชุมเปิดงาน + เอกสารสัญญา',d:['ชี้แจงแผนวันนี้กับผู้จัดการและพนักงาน','ตรวจเอกสารตามหมวด 📄 ตามสัญญาแฟรนไชส์ (ใบอนุญาต/ป้าย/ประกัน/รายงาน)','เดินดูภาพรวมร้านก่อนเริ่มตรวจละเอียด']},
  {t:'08:45',e:'09:30',h:'ตรวจเครื่องบด + น้ำก่อนเปลี่ยนอุปกรณ์',d:['ถ่ายรูป/วิดีโอเครื่องบดเดิม (สภาพ เสียง การบด) ก่อนเปลี่ยน','วัดน้ำกรองด้วยเครื่องวัดน้ำ จดค่าที่ได้','ถ่ายรูปค่าที่วัดและจุดกรองน้ำ']},
@@ -2096,11 +2099,11 @@ function renderPlan(){
   const p=planGet();let tot=0,dn=0;PLAN.forEach((b,bi)=>b.d.forEach((_,di)=>{tot++;if(p.d[bi+'-'+di])dn++}));
   const now=planNow();c.className='prep-card plan-card';
   c.innerHTML='<div class="prep-h"><b>🗓️ แผนงานวันตรวจ · สาขาพัทยา</b><span class="prep-badge '+(dn===tot?'ok':'no')+'">'+dn+'/'+tot+'</span></div>'+
-   '<div class="prep-sub">08:00 – 14:00 · ติ๊กเมื่อทำเสร็จแต่ละข้อ'+(now>=0?' · <b style="color:#ffb27a">ตอนนี้: '+PLAN[now].t+' '+escH(PLAN[now].h)+'</b>':'')+'</div>'+
-   '<a class="plan-map" href="'+PLAN_MAP+'" target="_blank" rel="noopener">📍 เปิดแผนที่ไปสาขาที่ตรวจ</a>'+'<details class="prep-det"><summary>ดูแผนทั้งวัน</summary>'+
+   '<div class="prep-sub">ออกเดินทาง 05:30 · ถึงสาขา 08:00 · งานหน้างานถึง 14:00 · ติ๊กเมื่อทำเสร็จแต่ละข้อ'+(now>=0?' · <b style="color:#ffb27a">ตอนนี้: '+PLAN[now].t+' '+escH(PLAN[now].h)+'</b>':'')+'</div>'+
+   '<div class="plan-addr">📍 '+escH(PLAN_ADDR)+'</div><a class="plan-map" href="'+PLAN_MAP+'" target="_blank" rel="noopener">📍 เปิดแผนที่ไปสาขาที่ตรวจ</a>'+'<details class="prep-det"><summary>ดูแผนทั้งวัน</summary>'+
    PLAN.map((b,bi)=>'<div class="plan-b'+(bi===now?' now':'')+'"><div class="plan-t">'+b.t+' – '+b.e+' <b>'+escH(b.h)+'</b></div>'+
     b.d.map((x,di)=>'<label class="prep-it"><input type="checkbox" data-pl="'+bi+'-'+di+'"'+(p.d[bi+'-'+di]?' checked':'')+'><span>'+escH(x)+'</span></label>').join('')+'</div>').join('')+
-   '<div class="set-note" style="margin:8px 0">หมายเหตุ: เวลาออกเดินทางจากกรุงเทพฯ ควรเผื่อ 2–3 ชั่วโมงก่อนถึงสาขาตอน 08:00</div>'+
+   '<div class="set-note" style="margin:8px 0">หมายเหตุ: เวลาออกเดินทางเป็นค่าประมาณจากกรุงเทพฯ ปรับได้ตามที่พักและสภาพการจราจร</div>'+
    '<button type="button" id="plan-rst" class="prep-rst">↺ ล้างติ๊กแผนงาน</button></details>';
   c.querySelectorAll('[data-pl]').forEach(e=>e.onchange=()=>{if(!AUTH.user)return;const q=planGet();q.d[e.dataset.pl]=e.checked?1:0;try{localStorage.setItem('cc_plan',JSON.stringify(q))}catch(x){}renderPlan();const d=document.querySelector('#plan-card details');if(d)d.open=true});
   c.querySelector('#plan-rst').onclick=()=>{if(!confirm('ล้างติ๊กแผนงานทั้งหมด?'))return;try{localStorage.setItem('cc_plan',JSON.stringify({d:{}}))}catch(x){}renderPlan()}}
