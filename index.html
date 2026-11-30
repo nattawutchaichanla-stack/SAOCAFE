@@ -441,6 +441,22 @@ body:not(.authed) .container,body:not(.authed) .tab-bar,body:not(.authed) #btn-s
 .toast{z-index:600!important}
 
 @media(max-width:560px){.nav-sub{font-size:0!important;gap:0}#cloud-badge{font-size:11px!important;white-space:nowrap}.navbar{padding:0 12px!important;gap:8px}#user-chip{padding:0 12px;font-size:13px;max-width:42vw}}
+
+/* ===== background ===== */
+#app-bg,#app-bg-dim{position:fixed;inset:0;z-index:-2;pointer-events:none}
+#app-bg-dim{z-index:-1}
+html.has-bg{background:#0d0502!important}html.has-bg body{background:transparent!important}
+html.has-bg #gate{background:linear-gradient(rgba(8,3,1,var(--app-dim,0)),rgba(8,3,1,var(--app-dim,0))),var(--app-bg-img)!important;background-size:cover!important;background-position:center!important}
+.bg-pre{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:8px 0}
+.bg-sw{min-height:54px;border-radius:14px;border:2px solid rgba(255,255,255,.14);color:#fff;font:600 12px inherit;font-family:inherit;cursor:pointer;display:flex;align-items:flex-end;justify-content:center;padding:0 0 6px;text-shadow:0 1px 3px #000}
+.bg-sw.on{border-color:#ff8a3d;box-shadow:0 0 0 2px rgba(255,138,61,.35)}
+.bg-act{display:flex;gap:8px;flex-wrap:wrap;margin:6px 0}
+.bg-up,.bg-rst{min-height:44px;display:inline-flex;align-items:center;padding:0 14px;border-radius:999px;border:1px solid rgba(255,255,255,.16);background:rgba(255,255,255,.07);color:#f3e9e0;font:600 13px inherit;font-family:inherit;cursor:pointer}
+.bg-up.on{border-color:#ff8a3d}
+.bg-sl{display:flex;flex-direction:column;gap:4px;font-size:13px;margin-top:8px}
+.bg-sl span{display:flex;justify-content:space-between}
+.bg-sl input{width:100%;accent-color:#ff7a2f;min-height:32px}
+@media print{#app-bg,#app-bg-dim{display:none}html.has-bg,html.has-bg body{background:#fff!important}}
 </style>
 </head>
 <body>
@@ -1918,10 +1934,10 @@ setTimeout(loadDraft,100);
 // ===== OWNERS: ผู้รับผิดชอบรายหมวด (ทีมเทรน) =====
 const OWN_DEF={members:['โจ','แสตมป์','ตอง'],map:{},pins:{},salt:'',ua:null};
 function escH(s){return String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
-function getOwners(){const o=lsGet('cc_owners','null');const r=o&&Array.isArray(o.members)?o:JSON.parse(JSON.stringify(OWN_DEF));r.map=r.map||{};r.pins=r.pins||{};r.salt=r.salt||'';return r}
+function getOwners(){const o=lsGet('cc_owners','null');const r=o&&Array.isArray(o.members)?o:JSON.parse(JSON.stringify(OWN_DEF));r.map=r.map||{};r.pins=r.pins||{};r.salt=r.salt||'';r.bg=r.bg||null;return r}
 function setOwners(o,fromCloud){
   try{localStorage.setItem('cc_owners',JSON.stringify(o))}catch(e){}
-  paintOwners();if(!fromCloud)syncCloud()}
+  paintOwners();applyBg();if(!fromCloud)syncCloud()}
 function ownerOf(title){return ((getOwners().map)||{})[title]||''}
 function ownerTag(s){const n=(s&&s.owner)||ownerOf(s&&s.title);return n?' · 👤 '+escH(n):''}
 function paintOwners(){
@@ -1935,8 +1951,8 @@ function failsHtml(fails){
       (g[n].length>10?'<li>… และอีก '+(g[n].length-10)+' รายการ</li>':'')+'</ul></div>').join('')}
 async function syncSettings(sRow){
   const S=getOwners();const lt=Date.parse(S.ua||'')||0;
-  if(sRow&&sRow.t>lt+1000){const d=await sbGet(1);if(d&&d.settings){setOwners({members:d.members||OWN_DEF.members,map:d.map||{},pins:d.pins||{},salt:d.salt||'',ua:d.ua},true);if(AUTH.user&&!sessionOK(lsGet('cc_session','null')))logout();return}}
-  if((!sRow&&S.ua)||(sRow&&lt>sRow.t+1000)){await sbPut({id:1,settings:true,members:S.members,map:S.map,pins:S.pins,salt:S.salt,ua:S.ua})}}
+  if(sRow&&sRow.t>lt+1000){const d=await sbGet(1);if(d&&d.settings){setOwners({members:d.members||OWN_DEF.members,map:d.map||{},pins:d.pins||{},salt:d.salt||'',bg:d.bg||null,ua:d.ua},true);if(AUTH.user&&!sessionOK(lsGet('cc_session','null')))logout();return}}
+  if((!sRow&&S.ua)||(sRow&&lt>sRow.t+1000)){await sbPut({id:1,settings:true,members:S.members,map:S.map,pins:S.pins,salt:S.salt,bg:S.bg||null,ua:S.ua})}}
 function openSettings(){
   let m=document.getElementById('set-modal');if(m)m.remove();
   m=document.createElement('div');m.id='set-modal';m.setAttribute('role','dialog');m.setAttribute('aria-modal','true');
@@ -1950,6 +1966,7 @@ function openSettings(){
       '<div class="set-sub">ทีมเทรนที่ดูแล</div><div class="set-chips">'+O.members.map((n,i)=>'<span class="set-chip">👤 '+escH(n)+'<button type="button" data-rm="'+i+'" aria-label="ลบ '+escH(n)+'">✕</button></span>').join('')+'</div>'+
       '<div class="set-add"><input id="set-new" type="text" placeholder="เพิ่มชื่อ เช่น ชื่อเล่น" maxlength="30"><button type="button" id="set-addb">+ เพิ่ม</button></div>'+
       '<div class="set-sub" style="margin-top:14px">รหัส PIN เข้าแอป (4–6 หลัก)</div><div class="pin-sec">'+[{k:'__admin',l:'ผู้ดูแลระบบ (เจ้าของ)'}].concat(O.members.map(n=>({k:n,l:n}))).map(p=>'<div class="pin-row"><span>'+escH(p.l)+'<small>'+(O.pins[p.k]?'ตั้งรหัสแล้ว ✓':'ยังไม่ตั้งรหัส — เข้าแอปไม่ได้')+'</small></span><input type="password" inputmode="numeric" maxlength="6" placeholder="รหัสใหม่" data-pk="'+escH(p.k)+'"><button type="button" data-pset="'+escH(p.k)+'">ตั้ง</button></div>').join('')+'</div>'+
+      bgSecHtml(O)+
       '<div class="set-sub" style="margin-top:14px">เลือกผู้ดูแลแต่ละหมวด</div>'+
       SECTIONS.map((s,si)=>'<label class="set-row"><span>'+escH(s.title)+'</span><select data-si="'+si+'"><option value="">— ยังไม่กำหนด —</option>'+O.members.map(n=>'<option'+((O.map[s.title]===n)?' selected':'')+'>'+escH(n)+'</option>').join('')+'</select></label>').join('')+
       '<div class="set-note">บันทึกอัตโนมัติ และแชร์ให้ทุกเครื่องผ่านส่วนกลาง · ใบตรวจที่บันทึกจะจดชื่อผู้รับผิดชอบไว้ในแต่ละหมวด</div></div>';
@@ -1960,6 +1977,7 @@ function openSettings(){
     const add=()=>{const v=m.querySelector('#set-new').value.trim();if(!v)return;const O2=getOwners();
       if(O2.members.includes(v)){showToast('มีชื่อนี้อยู่แล้ว');return}O2.members.push(v);save(O2);draw()};
     m.querySelectorAll('[data-pset]').forEach(b=>b.onclick=()=>{const k=b.dataset.pset;const inp=[...m.querySelectorAll('[data-pk]')].find(x=>x.dataset.pk===k);const r=authSetPin(k,inp.value);showToast(r.ok?'✅ ตั้งรหัสแล้ว':r.msg);if(r.ok)draw()});
+    bgBind(m,save,draw);
     m.querySelector('#set-addb').onclick=add;
     m.querySelector('#set-new').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();add()}});
     m.querySelectorAll('select[data-si]').forEach(sel=>sel.onchange=()=>{const O2=getOwners();const t=SECTIONS[+sel.dataset.si].title;
@@ -1974,6 +1992,55 @@ function openSettings(){
   document.addEventListener('keydown',e=>{if(e.key==='Escape'){const m=document.getElementById('set-modal');if(m){m.remove();document.body.style.overflow=''}}});
   const _b=buildUI;buildUI=function(){_b();paintOwners()};paintOwners();
 })();
+
+
+// ===== BACKGROUND: พื้นหลังแอป (ตั้งค่าได้ แชร์ทุกเครื่อง) =====
+const BG_PRESETS=[
+ {k:'ember',n:'ส้มไฟ',c:'radial-gradient(110% 55% at 85% -8%,rgba(255,110,30,.28),transparent 62%),radial-gradient(90% 50% at -10% 35%,rgba(130,55,12,.4),transparent 60%),linear-gradient(180deg,#1a0b04,#0d0502 70%)'},
+ {k:'coffee',n:'กาแฟ',c:'radial-gradient(90% 60% at 20% 0%,rgba(190,130,80,.3),transparent 60%),linear-gradient(180deg,#2a1a10,#0f0805)'},
+ {k:'dusk',n:'ม่วงค่ำ',c:'radial-gradient(100% 60% at 80% 0%,rgba(190,80,160,.32),transparent 60%),linear-gradient(180deg,#1d0f2a,#0a0510)'},
+ {k:'forest',n:'เขียวป่า',c:'radial-gradient(100% 60% at 15% 0%,rgba(60,170,110,.28),transparent 60%),linear-gradient(180deg,#0f2218,#050d09)'},
+ {k:'night',n:'น้ำเงินคืน',c:'radial-gradient(100% 60% at 85% 0%,rgba(60,120,230,.3),transparent 60%),linear-gradient(180deg,#0e1830,#050912)'},
+ {k:'mono',n:'ดำเรียบ',c:'linear-gradient(180deg,#151515,#050505)'}];
+function applyBg(){
+  let bg=null;try{bg=getOwners().bg}catch(e){}
+  const h=document.documentElement;let el=document.getElementById('app-bg');
+  if(!bg){if(el)el.remove();h.classList.remove('has-bg');h.style.removeProperty('--app-bg-img');h.style.removeProperty('--app-dim');return}
+  if(!el){el=document.createElement('div');el.id='app-bg';el.setAttribute('aria-hidden','true');document.body.insertBefore(el,document.body.firstChild)}
+  let css,dim=0,blur=0;
+  if(bg.t==='img'&&bg.src){css='url("'+bg.src+'") center/cover no-repeat';dim=Math.min(.9,Math.max(0,(+bg.dim||0)/100));blur=Math.min(14,Math.max(0,+bg.blur||0))}
+  else{const p=BG_PRESETS.find(x=>x.k===bg.k)||BG_PRESETS[0];css=p.c}
+  el.style.background=css;el.style.filter=blur?'blur('+blur+'px)':'none';el.style.transform=blur?'scale(1.08)':'none';
+  h.style.setProperty('--app-bg-img',css);h.style.setProperty('--app-dim',String(dim));
+  let dm=document.getElementById('app-bg-dim');if(!dm){dm=document.createElement('div');dm.id='app-bg-dim';dm.setAttribute('aria-hidden','true');el.after(dm)}
+  dm.style.background='rgba(8,3,1,'+dim+')';
+  h.classList.add('has-bg')}
+function bgSecHtml(O){
+  const bg=O.bg||{};const isImg=bg.t==='img'&&bg.src;const cur=isImg?'img':(bg.k||'ember');
+  return '<div class="set-sub" style="margin-top:14px">🖼️ พื้นหลังแอป (ใช้กับทุกหน้า ทุกเครื่อง)</div><div class="bg-sec">'+
+   '<div class="bg-pre">'+BG_PRESETS.map(p=>'<button type="button" class="bg-sw'+(cur===p.k?' on':'')+'" data-bgp="'+p.k+'" style="background:'+p.c+'" aria-label="'+p.n+'"><span>'+p.n+'</span></button>').join('')+'</div>'+
+   '<div class="bg-act"><label class="bg-up'+(isImg?' on':'')+'">📷 อัปโหลดรูปพื้นหลัง<input type="file" id="bg-file" accept="image/*" hidden></label>'+(bg.t?'<button type="button" id="bg-rst" class="bg-rst">↺ กลับค่าเริ่มต้น</button>':'')+'</div>'+
+   (isImg?'<label class="bg-sl"><span>ความมืด <b id="bg-dv">'+(+bg.dim||0)+'%</b></span><input type="range" id="bg-dim" min="0" max="90" value="'+(+bg.dim||0)+'"></label>'+
+   '<label class="bg-sl"><span>ความเบลอ <b id="bg-bv">'+(+bg.blur||0)+'</b></span><input type="range" id="bg-blur" min="0" max="14" value="'+(+bg.blur||0)+'"></label>':'')+
+   '<div class="set-note" style="margin-top:6px">แนะนำให้ความมืด 40% ขึ้นไป เพื่อให้ตัวหนังสืออ่านง่าย</div></div>'}
+function bgImgFile(file){return new Promise(res=>{const fr=new FileReader();fr.onerror=()=>res(null);
+  fr.onload=e=>{const im=new Image();im.onerror=()=>res(null);
+    im.onload=()=>{try{const M=900,k=Math.min(1,M/Math.max(im.width,im.height));const cv=document.createElement('canvas');cv.width=Math.round(im.width*k);cv.height=Math.round(im.height*k);
+      cv.getContext('2d').drawImage(im,0,0,cv.width,cv.height);res(cv.toDataURL('image/jpeg',0.6))}catch(x){res(null)}};im.src=e.target.result};
+  fr.readAsDataURL(file)})}
+function bgBind(m,save,draw){
+  m.querySelectorAll('[data-bgp]').forEach(b=>b.onclick=()=>{const O=getOwners();O.bg={t:'preset',k:b.dataset.bgp};save(O);draw()});
+  const r=m.querySelector('#bg-rst');if(r)r.onclick=()=>{const O=getOwners();O.bg=null;save(O);draw()};
+  const f=m.querySelector('#bg-file');if(f)f.onchange=async()=>{const file=f.files&&f.files[0];if(!file)return;
+    if(!/^image\//.test(file.type)){showToast('เลือกไฟล์รูปภาพเท่านั้น');return}
+    showToast('กำลังปรับรูป…');const d=await bgImgFile(file);if(!d){showToast('อ่านรูปไม่ได้ ลองรูปอื่น');return}
+    const O=getOwners();O.bg={t:'img',src:d,dim:O.bg&&O.bg.t==='img'?O.bg.dim:50,blur:0};save(O);draw();showToast('✅ ตั้งพื้นหลังแล้ว')};
+  const live=(id,key,lab)=>{const el=m.querySelector(id);if(!el)return;
+    el.oninput=()=>{const O=getOwners();if(!O.bg)return;O.bg[key]=+el.value;const l=m.querySelector(lab);if(l)l.textContent=el.value+(key==='dim'?'%':'');
+      try{localStorage.setItem('cc_owners',JSON.stringify(O))}catch(e){}applyBg()};
+    el.onchange=()=>{const O=getOwners();O.bg[key]=+el.value;save(O)}};
+  live('#bg-dim','dim','#bg-dv');live('#bg-blur','blur','#bg-bv')}
+applyBg();
 
 // ===== AUTH: PIN เข้าแอป + สิทธิ์รายหมวด =====
 const SHA_K=new Uint32Array([0x428a2f98,0x71374491,0xb5c0fbcf,0xe9b5dba5,0x3956c25b,0x59f111f1,0x923f82a4,0xab1c5ed5,0xd807aa98,0x12835b01,0x243185be,0x550c7dc3,0x72be5d74,0x80deb1fe,0x9bdc06a7,0xc19bf174,0xe49b69c1,0xefbe4786,0x0fc19dc6,0x240ca1cc,0x2de92c6f,0x4a7484aa,0x5cb0a9dc,0x76f988da,0x983e5152,0xa831c66d,0xb00327c8,0xbf597fc7,0xc6e00bf3,0xd5a79147,0x06ca6351,0x14292967,0x27b70a85,0x2e1b2138,0x4d2c6dfc,0x53380d13,0x650a7354,0x766a0abb,0x81c2c92e,0x92722c85,0xa2bfe8a1,0xa81a664b,0xc24b8b70,0xc76c51a3,0xd192e819,0xd6990624,0xf40e3585,0x106aa070,0x19a4c116,0x1e376c08,0x2748774c,0x34b0bcb5,0x391c0cb3,0x4ed8aa4a,0x5b9cca4f,0x682e6ff3,0x748f82ee,0x78a5636f,0x84c87814,0x8cc70208,0x90befffa,0xa4506ceb,0xbef9a3f7,0xc67178f2]);
@@ -2076,7 +2143,7 @@ async function startAuth(){
   renderGate('loading');let cloudOK=false;
   try{const row=await fetchSettingsRow();cloudOK=true;
     if(row&&row.data&&row.data.settings){const d=row.data,L=getOwners();
-      if(!L.pins[ADMIN_KEY]||(Date.parse(d.ua||'')||0)>(Date.parse(L.ua||'')||0))setOwners({members:d.members||OWN_DEF.members,map:d.map||{},pins:d.pins||{},salt:d.salt||'',ua:d.ua},true)}
+      if(!L.pins[ADMIN_KEY]||(Date.parse(d.ua||'')||0)>(Date.parse(L.ua||'')||0))setOwners({members:d.members||OWN_DEF.members,map:d.map||{},pins:d.pins||{},salt:d.salt||'',bg:d.bg||null,ua:d.ua},true)}
   }catch(e){}
   const O=getOwners();
   if(!O.pins[ADMIN_KEY])renderGate(cloudOK?'setup':'offline');else renderGate('login')}
