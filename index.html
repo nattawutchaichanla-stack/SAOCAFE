@@ -1091,7 +1091,7 @@ async function syncCloud(manual){
   try{
     const rows=await sbList();
     const cloud=new Map(rows.map(x=>[Number(x.id),{t:Date.parse(x.updated_at),del:x.del==='true'}]));
-    const sRow=cloud.get(1);cloud.delete(1);
+    const sRow=cloud.get(1);cloud.delete(1);cloud.delete(2);
     const P=pend();
     for(const id of Object.keys(P)){
       const nid=Number(id);
@@ -2590,6 +2590,62 @@ function audList(){return document.getElementById('f-auditor').value.split(/[,،
 function syncAud(){const l=audList();document.querySelectorAll('#aud-chips button').forEach(b=>b.classList.toggle('on',l.includes(b.dataset.n)))}
 (function(){const a=document.getElementById('f-auditor'),c=document.getElementById('aud-chips');if(!a||!c)return;c.addEventListener('click',ev=>{const b=ev.target.closest('button');if(!b)return;const n=b.dataset.n;let l=audList();l=l.includes(n)?l.filter(x=>x!==n):l.concat(n);a.value=l.join(', ');syncAud();a.dispatchEvent(new Event('input'))});a.addEventListener('input',syncAud)})();
 ['f-branch','f-code','f-date','f-auditor','f-manager','f-round'].forEach(id=>{const e=document.getElementById(id);if(e){e.addEventListener('input',autoSave);e.addEventListener('change',autoSave)}});
+
+// ===== LIVE SHARE: แชร์สดกลางทีม (ใบตรวจที่กำลังกรอก + เตรียมก่อนเดินทาง + แผนงาน) =====
+(function(){
+  const LK='cc_live',SEC=['draft','prep','plan'],MAP={cc_draft:'draft',cc_prep:'prep',cc_plan:'plan'};
+  const ORIG=Storage.prototype.setItem,ORM=Storage.prototype.removeItem;
+  let busy=false,tm=null;const rer={};
+  const meta=()=>{const m=lsGet(LK,'{}');m.ua=m.ua||{};m.ep=m.ep||{};return m};
+  const setMeta=m=>{try{ORIG.call(localStorage,LK,JSON.stringify(m))}catch(e){}};
+  const getL=k=>lsGet('cc_'+k,'null');
+  const isEmpty=(k,v)=>{if(!v)return true;if(k==='plan')return !Object.keys(v.d||{}).length&&!Object.keys(v.s||{}).length;if(k==='prep')return !Object.keys(v.c||{}).length&&!v.sent;return false};
+  function dirty(k,v){const m=meta(),now=Date.now();m.ua[k]=now;if(isEmpty(k,v))m.ep[k]=now;setMeta(m);schedule(1500)}
+  Storage.prototype.setItem=function(k,v){ORIG.call(this,k,v);if(this===localStorage&&MAP[k]){let o=null;try{o=JSON.parse(v)}catch(e){}dirty(MAP[k],o)}};
+  Storage.prototype.removeItem=function(k){ORM.call(this,k);if(this===localStorage&&MAP[k])dirty(MAP[k],null)};
+  function schedule(ms){clearTimeout(tm);tm=setTimeout(tick,ms)}
+  function mo(l,r,ln){l=l||{};r=r||{};const o={};new Set(Object.keys(l).concat(Object.keys(r))).forEach(k=>{o[k]=!(k in l)?r[k]:!(k in r)?l[k]:(ln?l[k]:r[k])});return o}
+  function merge(k,L,R,ln){
+    if(!L)return R;if(!R)return L;
+    if(k==='draft'){const o=Object.assign({},L);['branch','code','date','auditor','manager','round'].forEach(f=>{if(!L[f]||(R[f]&&R[f]!==L[f]&&!ln))o[f]=R[f]||L[f]});
+      const st={},a=L.state||{},b=R.state||{};new Set(Object.keys(a).concat(Object.keys(b))).forEach(q=>{const l=a[q],r=b[q],le=!l||(l.val==null&&!l.note),re=!r||(r.val==null&&!r.note);st[q]=le?(r||l):re?l:(ln?l:r)});o.state=st;return o}
+    if(k==='prep'){return {c:mo(L.c,R.c,ln),sent:ln?(L.sent||R.sent||null):(R.sent||L.sent||null),by:(ln?L.by:R.by)||L.by||R.by||'',n:Math.max(L.n||0,R.n||0)}}
+    return {d:mo(L.d,R.d,ln),s:mo(L.s,R.s,ln)}}
+  const J=JSON.stringify;
+  function put(k,v){if(v==null||(k!=='draft'&&!v))ORM.call(localStorage,'cc_'+k);else ORIG.call(localStorage,'cc_'+k,J(v))}
+  async function tick(){
+    if(busy||!AUTH.user||!navigator.onLine)return;busy=true;
+    try{
+      const r=await fetch(SB_URL+'/rest/v1/audits?select=data&id=eq.2',{headers:sbH()});if(!r.ok)throw new Error('live '+r.status);
+      const j=await r.json();const RL=(j[0]&&j[0].data&&j[0].data.live)||{secs:{}};
+      const m=meta();let push=false,reload=false,who="";const out={};for(const q in rer)delete rer[q];
+      for(const k of SEC){
+        const rs=(RL.secs&&RL.secs[k])||{ep:0,ua:0,v:null};const lv=getL(k),lep=m.ep[k]||0,lua=m.ua[k]||0;let nv,nep,nua,ap=false;
+        if(rs.ep>lep){nv=rs.v;nep=rs.ep;nua=rs.ua;ap=true;if(k==='draft')reload=true}
+        else if(rs.ep<lep){nv=lv;nep=lep;nua=lua;push=true}
+        else{nv=merge(k,lv,rs.v,lua>=rs.ua);nep=lep;nua=Math.max(lua,rs.ua);if(J(nv)!==J(lv))ap=true;if(J(nv)!==J(rs.v))push=true}
+        if(ap){put(k,nv);m.ua[k]=nua;m.ep[k]=nep;if(rs.by&&rs.by!==AUTH.user.name)who=rs.by;rer[k]=1}
+        else{m.ua[k]=nua;m.ep[k]=nep}
+        out[k]={ep:nep,ua:nua,v:nv==null?null:nv,by:(ap?rs.by:AUTH.user.name)||''};
+      }
+      setMeta(m);
+      if(push){const rec={live:{secs:out,at:new Date().toISOString()}};
+        const pr=await fetch(SB_URL+'/rest/v1/audits?on_conflict=id',{method:'POST',headers:sbH({Prefer:'resolution=merge-duplicates,return=minimal'}),body:JSON.stringify({id:2,branch:'',audit_date:'',pct:0,data:Object.assign({deleted:true},rec),updated_at:new Date().toISOString()})});
+        if(!pr.ok)throw new Error('live save '+pr.status)}
+      if(Object.keys(rer).length){
+        if(reload&&!(Date.now()-(+sessionStorage.getItem('cc_lrl')||0)<20000)){try{sessionStorage.setItem('cc_lrl',Date.now())}catch(e){}location.reload();return}
+        try{if(rer.draft){loadDraft();updateStats()}}catch(e){}
+        try{if(rer.prep)renderPrep()}catch(e){}
+        try{if(rer.plan)renderPlan()}catch(e){}
+        if(who)showToast('👥 อัปเดตจาก '+who)}
+    }catch(e){}
+    busy=false}
+  window.liveTick=tick;
+  setInterval(()=>{if(!document.hidden)tick()},8000);
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden)tick()});
+  window.addEventListener('online',()=>tick());
+  setTimeout(tick,2500);
+})();
 </script>
 
 <div id="img-viewer-wrap" style="display:none;position:sticky;bottom:0;left:0;right:0;z-index:500;padding:10px;background:rgba(0,0,0,.0)">
