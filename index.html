@@ -758,7 +758,7 @@ html.has-bg #gate{background:linear-gradient(rgba(8,3,1,var(--app-dim,0)),rgba(8
 
 <script>
 /* auto-update: ตรวจเวอร์ชันใหม่ทุกครั้งที่เปิด ใช้ลิงก์เดิมได้ */
-window.APP_BUILD="1796120222";
+window.APP_BUILD="1796121152";
 (function(){try{if(!navigator.onLine)return;fetch(location.pathname+"?_="+Date.now(),{cache:"no-store"}).then(r=>r.text()).then(t=>{var m=t.match(/APP_BUILD="(\d+)"/);if(m&&m[1]!==window.APP_BUILD&&+m[1]>+window.APP_BUILD){var k="cc_rl",n=+sessionStorage.getItem(k)||0;if(n>=2)return;sessionStorage.setItem(k,n+1);var u=new URL(location.href);u.searchParams.set("_b",m[1]);location.replace(u.toString())}}).catch(function(){})}catch(e){}})();
 </script>
 <script>
@@ -2241,7 +2241,7 @@ function prepGet(){const p=lsGet('cc_prep','null');return p&&p.c?p:{c:{},sent:nu
 function prepSet(p){try{localStorage.setItem('cc_prep',JSON.stringify(p))}catch(e){}}
 let PH={};
 const PREP_REQ=PREP_ITEMS[0].l.length;
-async function phLoad(){const d=await idbGet('rep_ph');PH=d&&typeof d==='object'&&!Array.isArray(d)?d:{};renderPrep();renderPlan()}
+async function phLoad(){const d=await idbGet('rep_ph');PH=d&&typeof d==='object'&&!Array.isArray(d)?d:{};renderPrep();renderRet();renderPlan()}
 async function phSave(){await idbSet('rep_ph',PH)}
 async function phClear(pre){Object.keys(PH).forEach(k=>{if(k.indexOf(pre)===0)delete PH[k]});await phSave()}
 function camBtn(key){return '<span class="ph-c">'+(PH[key]?'<img class="ph-t" data-pdel="'+key+'" src="'+PH[key]+'" alt="รูป">':'')+'<label class="ph-b" aria-label="ถ่ายรูป">📷<input type="file" accept="image/*" capture="environment" data-pph="'+key+'" hidden></label></span>'}
@@ -2335,6 +2335,46 @@ function renderPrep(){
   c.querySelector('#prep-rst').onclick=()=>{if(!confirm('เริ่มรอบเตรียมใหม่? (ล้างติ๊ก รูป และสถานะส่งกลุ่ม)'))return;prepClear()}}
 async function prepClear(){prepSet({c:{},sent:null,by:'',n:0});await phClear('prep:');renderPrep()}
 renderPrep();
+
+// ===== RET: เช็คความเรียบร้อยก่อนกลับ + ส่งรายงาน =====
+const RET_ITEMS=[
+ {g:'🎒 เก็บอุปกรณ์กลับ (นับครบก่อนออก)',l:['เครื่องบดกาแฟ DF-83 × 1 ตัว','ซีลยาง VBM × 2 ชิ้น','เครื่องดูดฝุ่น × 1 ตัว','อุปกรณ์ช่าง × 1 ชุด','ผงเม็ดทำความสะอาดเครื่องบด × 1 กระปุก','เครื่องวัดน้ำกรอง × 1 ชิ้น']},
+ {g:'🧹 พื้นที่ที่ตรวจ/ซ่อม',l:['เก็บกวาดเศษ/ขยะ จุดที่ตรวจและซ่อมเรียบร้อย','เครื่องบด/อุปกรณ์ที่ปรับหรือเปลี่ยน ใช้งานได้ตามปกติ','ไม่มีของตกค้าง (มือถือ สายชาร์จ ปากกา เอกสาร)']},
+ {g:'📋 ใบตรวจ & รายงาน',l:['กรอกผลตรวจครบทุกข้อ และกด "บันทึกผลการตรวจ" แล้ว','ถ่ายรูปประกอบข้อที่ไม่ผ่านครบ','สรุปผล/ข้อต้องแก้ แจ้งผู้จัดการสาขารับทราบแล้ว','ถ่ายรูปหน้าร้าน/จุดที่ตรวจ ก่อนกลับ']}];
+const RET_N=RET_ITEMS.reduce((a,g)=>a+g.l.length,0);
+function retGet(){const p=lsGet('cc_ret','null');return p&&p.c?p:{c:{},sent:null,by:''}}
+function retSet(p){try{localStorage.setItem('cc_ret',JSON.stringify(p))}catch(e){}}
+function retStatus(){const p=retGet();const done=Object.keys(p.c).filter(k=>p.c[k]).length;let ph=0;for(let i=0;i<RET_N;i++)if(PH['ret:'+i])ph++;return {done,ph,items:done>=RET_N,sent:!!p.sent,ready:done>=RET_N&&!!p.sent,p}}
+function retEntries(){const p=retGet();let i=0;const out=[];RET_ITEMS.forEach(g=>g.l.forEach(t=>{out.push({g:g.g,text:t,ok:!!p.c[i],src:PH['ret:'+i]||null});i++}));return out}
+function retReport(){const p=retGet();let i=0;const lines=['🏁 รายงานเช็คความเรียบร้อยก่อนกลับ'].concat(prepMeta(),['','ผลเช็ค ('+Object.keys(p.c).filter(k=>p.c[k]).length+'/'+RET_N+'):']);
+  RET_ITEMS.forEach(g=>g.l.forEach(t=>{lines.push((p.c[i]?'✅ ':'⬜ ')+t+(PH['ret:'+i]?' 📷':''));i++}));
+  lines.push('','ภาพรายงานรวมรูปแต่ละชิ้นแนบมาในข้อความนี้','สถานะ: '+(retStatus().items?'เรียบร้อย พร้อมกลับ ✅':'ยังไม่ครบ ⛔'));return lines.join('\n')}
+function renderRet(){
+  let c=document.getElementById('ret-card');
+  if(!c){c=document.createElement('div');c.id='ret-card';const sc=document.getElementById('sec-container');sc.parentNode.insertBefore(c,sc)}
+  const st=retStatus(),p=st.p;let i=0;
+  c.className='prep-card'+(st.ready?' ok':'');
+  c.innerHTML='<div class="prep-h"><b>🏁 เช็คความเรียบร้อยก่อนกลับ</b><span class="prep-badge '+(st.ready?'ok':'no')+'">'+(st.ready?'✅ พร้อมกลับ':'⛔ ยังไม่เรียบร้อย')+'</span></div>'+
+   '<div class="prep-sub">ก่อนออกจากสาขา: ① ติ๊กเช็คให้ครบทุกข้อ (ถ่ายรูปประกอบได้) ② ส่งรายงาน (ภาพรวม PNG + ข้อความ) ลงกลุ่ม LINE</div>'+
+   '<div class="prep-steps"><span class="'+(st.items?'d':'')+'">① ติ๊ก '+st.done+'/'+RET_N+'</span><span>📷 รูป '+st.ph+'</span><span class="'+(st.sent?'d':'')+'">② ส่งกลุ่ม</span></div>'+
+   '<details class="prep-det"'+(st.ready?'':' open')+'><summary>รายการเช็คก่อนกลับ</summary>'+
+   RET_ITEMS.map(g=>'<div class="prep-g">'+g.g+'</div>'+g.l.map(t=>{const k=i++;return '<div class="prep-it"><label class="pi-main"><input type="checkbox" data-rk="'+k+'"'+(p.c[k]?' checked':'')+'><span>'+escH(t)+'</span></label>'+camBtn('ret:'+k)+'</div>'}).join('')).join('')+
+   '<div class="prep-g">💬 ส่งรายงานลงกลุ่ม LINE</div><div class="prep-act"><button type="button" id="ret-png">🖼️ สร้างภาพรายงาน (PNG) + ส่งกลุ่ม</button><button type="button" id="ret-copy">📋 คัดลอกข้อความ</button></div>'+
+   '<label class="prep-it sent"><input type="checkbox" id="ret-sent"'+(p.sent?' checked':'')+'><span>ส่งรายงาน (ภาพ + ข้อความ) ลงกลุ่มแล้ว'+(p.sent?' <small>('+new Date(p.sent).toLocaleString('th-TH')+(p.by?' · '+escH(p.by):'')+')</small>':'')+'</span></label>'+
+   '<button type="button" id="ret-rst" class="prep-rst">↺ เริ่มรอบเช็คใหม่</button></details>';
+  c.querySelectorAll('[data-rk]').forEach(e=>e.onchange=()=>{if(!AUTH.user)return;const q=retGet();q.c[e.dataset.rk]=e.checked?1:0;retSet(q);renderRet()});
+  bindPh(c,renderRet);
+  const snd=c.querySelector('#ret-sent');snd.onchange=()=>{const q=retGet();
+    if(snd.checked){if(!retStatus().items){snd.checked=false;showToast('ต้องติ๊กเช็คให้ครบทุกข้อก่อนส่งรายงาน');return}q.sent=new Date().toISOString();q.by=AUTH.user?AUTH.user.name:''}else{q.sent=null;q.by=''}retSet(q);renderRet()};
+  c.querySelector('#ret-copy').onclick=async()=>{const t=retReport();try{await navigator.clipboard.writeText(t);showToast('คัดลอกแล้ว')}catch(e){prompt('คัดลอกข้อความนี้',t)}};
+  c.querySelector('#ret-png').onclick=async()=>{const bt=c.querySelector('#ret-png');bt.disabled=true;showToast('กำลังสร้างภาพรายงาน…');
+    try{const blob=await makeReportPng('🏁 รายงานเช็คก่อนกลับ · พัทยา',prepMeta(),retEntries());
+      const ok=await shareReport(blob,retReport(),'report-return-'+Date.now()+'.png');
+      if(ok&&confirm('ส่งภาพรายงาน + ข้อความลงกลุ่มแล้วใช่ไหม? (กดตกลงเพื่อทำเครื่องหมาย "ส่งแล้ว")')){
+        if(!retStatus().items){showToast('ยังติ๊กไม่ครบ จึงยังไม่ทำเครื่องหมาย "ส่งแล้ว"')}else{const q=retGet();q.sent=new Date().toISOString();q.by=AUTH.user?AUTH.user.name:'';retSet(q);renderRet()}}}
+    catch(e){showToast('สร้างภาพไม่สำเร็จ ลองใหม่อีกครั้ง')}finally{bt.disabled=false}};
+  c.querySelector('#ret-rst').onclick=async()=>{if(!confirm('เริ่มรอบเช็คใหม่? (ล้างติ๊ก รูป และสถานะส่งกลุ่ม)'))return;retSet({c:{},sent:null,by:''});await phClear('ret:');renderRet()}}
+renderRet();
 
 
 // ===== PLAN: แผนงานวันตรวจ สาขาพัทยา 08:00–14:00 =====
