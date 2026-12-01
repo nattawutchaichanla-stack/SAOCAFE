@@ -758,7 +758,7 @@ html.has-bg #gate{background:linear-gradient(rgba(8,3,1,var(--app-dim,0)),rgba(8
 
 <script>
 /* auto-update: ตรวจเวอร์ชันใหม่ทุกครั้งที่เปิด ใช้ลิงก์เดิมได้ */
-window.APP_BUILD="1796117999";
+window.APP_BUILD="1796120222";
 (function(){try{if(!navigator.onLine)return;fetch(location.pathname+"?_="+Date.now(),{cache:"no-store"}).then(r=>r.text()).then(t=>{var m=t.match(/APP_BUILD="(\d+)"/);if(m&&m[1]!==window.APP_BUILD&&+m[1]>+window.APP_BUILD){var k="cc_rl",n=+sessionStorage.getItem(k)||0;if(n>=2)return;sessionStorage.setItem(k,n+1);var u=new URL(location.href);u.searchParams.set("_b",m[1]);location.replace(u.toString())}}).catch(function(){})}catch(e){}})();
 </script>
 <script>
@@ -1525,7 +1525,7 @@ function renderHist(){
   history.forEach((r,idx)=>{
     const tot=r.p+r.f,pBar=tot>0?Math.round(r.p/tot*100):0,fBar=tot>0?Math.round(r.f/tot*100):0;
     const card=document.createElement('div');card.className='hist-card';
-    card.innerHTML=`<div class="hist-top"><div><div class="hist-branch">${r.branch} <span style="font-size:11px;color:#999;font-weight:400">${r.code}</span></div><div class="hist-meta">${r.date} · ผู้ตรวจ: ${r.auditor} · ${r.round}${r.by?' · บันทึกโดย '+escH(r.by):''}</div><div style="margin-top:5px;display:flex;gap:6px;align-items:center"><span class="rbadge ${r.result==='Excellent'?'rb-excellent':r.result==='Pass'?'rb-pass':r.result==='Watch'?'rb-watch':'rb-fail'}">${r.result}</span>${r.evidenceCount>0?`<span style="font-size:10px;color:#1565C0;background:#E3F2FD;padding:2px 7px;border-radius:10px;font-weight:600">📷 ${r.evidenceCount} รูป</span>`:''}</div></div><div style="text-align:right"><div class="hist-score ${r.pct>=80?'pass':'fail'}">${r.pct}%</div><div style="font-size:10px;color:#999">P:${r.p} F:${r.f}</div></div></div><div class="hbtns"><button class="hbtn" onclick="exportHistPDF(${idx})">📄 รายงาน PDF</button><button class="hbtn" onclick="editRecord(${idx})">✏️ แก้ไข</button><button class="hbtn danger adm" onclick="deleteRecord(${idx})" aria-label="ลบ">🗑 ลบ</button></div><div class="hbar-row"><div style="font-size:10px;color:#2E7D32;min-width:26px">P${r.p}</div><div class="hbar-wrap"><div class="hbar-fill" style="background:#4CAF50;width:${pBar}%"></div></div><div style="font-size:10px;color:#D32F2F;min-width:26px">F${r.f}</div><div class="hbar-wrap"><div class="hbar-fill" style="background:#D32F2F;width:${fBar}%"></div></div></div><div id="hdet-${idx}" style="display:none;margin-top:10px;border-top:1px solid #f5f5f5;padding-top:10px">${r.sections.map(s=>`<div class="det-section"><span>${s.title}${ownerTag(s)}</span><span>ผ่าน ${s.p}/${s.total} · ไม่ผ่าน ${s.f}</span></div>`).join('')}${r.sections.some(s=>s.fails&&s.fails.length)?`<div style="margin-top:8px"><b style="font-size:11px;color:#888">รายการที่ไม่ผ่าน</b><div style="margin-top:4px">${r.sections.flatMap(s=>(s.fails||[]).map(f=>`<div class="det-fail">${f.item}${f.note?` (${f.note})`:''}<div class="det-imgs">${(f.images||[]).map(img=>`<img src="${img}">`).join('')}</div></div>`)).join('')}</div></div>`:''}</div><button class="expand-btn" id="ebtn-${idx}" onclick="const d=document.getElementById('hdet-${idx}'),b=document.getElementById('ebtn-${idx}'),o=d.style.display!=='none';d.style.display=o?'none':'block';b.textContent=o?'▼ ดูรายละเอียด':'▲ ซ่อน'">▼ ดูรายละเอียด</button>`;
+    card.innerHTML=`<div class="hist-top"><div><div class="hist-branch">${r.branch} <span style="font-size:11px;color:#999;font-weight:400">${r.code}</span></div><div class="hist-meta">${r.date} · ผู้ตรวจ: ${r.auditor} · ${r.round}${r.by?' · บันทึกโดย '+escH(r.by):''}</div><div style="margin-top:5px;display:flex;gap:6px;align-items:center"><span class="rbadge ${r.result==='Excellent'?'rb-excellent':r.result==='Pass'?'rb-pass':r.result==='Watch'?'rb-watch':'rb-fail'}">${r.result}</span>${r.evidenceCount>0?`<span style="font-size:10px;color:#1565C0;background:#E3F2FD;padding:2px 7px;border-radius:10px;font-weight:600">📷 ${r.evidenceCount} รูป</span>`:''}</div></div><div style="text-align:right"><div class="hist-score ${r.pct>=80?'pass':'fail'}">${r.pct}%</div><div style="font-size:10px;color:#999">P:${r.p} F:${r.f}</div></div></div><div class="hbtns"><button class="hbtn" onclick="exportHistPDF(${idx})">📄 รายงาน PDF</button><button class="hbtn" onclick="editRecord(${idx})">✏️ แก้ไข</button><button class="hbtn danger adm" onclick="deleteRecord(${idx})" aria-label="ลบ">🗑 ลบ</button></div><div class="hbar-row"><div style="font-size:10px;color:#2E7D32;min-width:26px">P${r.p}</div><div class="hbar-wrap"><div class="hbar-fill" style="background:#4CAF50;width:${pBar}%"></div></div><div style="font-size:10px;color:#D32F2F;min-width:26px">F${r.f}</div><div class="hbar-wrap"><div class="hbar-fill" style="background:#D32F2F;width:${fBar}%"></div></div></div><div id="hdet-${idx}" style="display:none;margin-top:10px;border-top:1px solid #f5f5f5;padding-top:10px">${detFull(r)}</div><button class="expand-btn" id="ebtn-${idx}" onclick="toggleDet(${idx})">▼ ดูรายละเอียด</button>`;
     el.appendChild(card);
   });
 }
@@ -1842,7 +1842,41 @@ function editRecord(idx){
   window.scrollTo({top:0, behavior:'smooth'});
 }
 
-function exportHistPDF(idx){
+
+// ===== รายละเอียดผลตรวจ: ทุกข้อ ผ่าน/ไม่ผ่าน + หมายเหตุ + รูป =====
+function detFull(r){
+  const nz=r._noimg?'<div style="font-size:11px;color:#E65100;background:#FFF3E0;border-radius:8px;padding:6px 8px;margin-bottom:6px">📷 รูปยังไม่ถูกโหลดในเครื่องนี้ — กด "ดูรายละเอียด" เพื่อดึงรูปจากส่วนกลาง</div>':'';
+  return nz+(r.sections||[]).map(s=>{
+    const items=s.allItems||s.fails||[];
+    const rows=items.map(it=>{
+      const v=it.val||(s.allItems?'P':'F');
+      const c=v==='P'?'#2E7D32':v==='F'?'#D32F2F':'#888';
+      const sym=v==='P'?'✓ ผ่าน':v==='F'?'✗ ไม่ผ่าน':'— N/A';
+      const im=(it.images||[]).map(g=>`<img src="${g}" onclick="zoomImg(this.src)">`).join('');
+      return `<div class="dfi"><div class="dfi-r"><span class="dfi-v" style="color:${c};background:${v==='P'?'#E8F5E9':v==='F'?'#FFEBEE':'#f3f3f3'}">${sym}</span><span class="dfi-t">${escH(String(it.item||''))}</span></div>${it.note?`<div class="dfi-n">📝 ${escH(String(it.note))}</div>`:''}${im?`<div class="det-imgs">${im}</div>`:''}</div>`;
+    }).join('');
+    return `<details class="dsec"${s.f>0?' open':''}><summary><span>${s.title}${ownerTag(s)}</span><span>ผ่าน ${s.p}/${s.total} · ไม่ผ่าน ${s.f}</span></summary>${rows||'<div style="font-size:11px;color:#aaa;padding:4px 0">ไม่มีรายการ</div>'}</details>`;
+  }).join('');
+}
+function zoomImg(src){
+  let o=document.getElementById('zoom-ov');if(o)o.remove();
+  o=document.createElement('div');o.id='zoom-ov';o.style.cssText='position:fixed;inset:0;z-index:99999;background:rgba(0,0,0,.92);display:flex;align-items:center;justify-content:center;padding:10px';
+  o.innerHTML='<img src="'+src+'" style="max-width:100%;max-height:100%;object-fit:contain;border-radius:8px"><button style="position:absolute;top:14px;right:14px;font-size:16px;padding:8px 14px;border-radius:20px;border:0;background:#fff">✕ ปิด</button>';
+  o.onclick=()=>o.remove();document.body.appendChild(o)}
+async function ensureFull(i){
+  const r=history[i];if(!r||!r._noimg)return r;
+  showToast('⏳ กำลังดึงรูปจากส่วนกลาง…');
+  try{const d=await sbGet(r.id);if(d&&!d.deleted&&!d._noimg){history[i]=d;try{fullLoaded.add(r.id)}catch(e){}return d}}catch(e){}
+  showToast('ดึงรูปจากส่วนกลางไม่ได้ (รูปอาจยังไม่ถูกส่งจากเครื่องที่บันทึก)');return history[i]}
+async function toggleDet(idx){
+  const d=document.getElementById('hdet-'+idx),b=document.getElementById('ebtn-'+idx);if(!d)return;
+  const o=d.style.display!=='none';
+  if(o){d.style.display='none';b.textContent='▼ ดูรายละเอียด';return}
+  d.style.display='block';b.textContent='▲ ซ่อน';
+  if(history[idx]&&history[idx]._noimg){const r=await ensureFull(idx);d.innerHTML=detFull(r)}}
+(function(){const st=document.createElement('style');st.textContent='.dsec{border-bottom:1px solid #f3f3f3;padding:4px 0}.dsec>summary{display:flex;justify-content:space-between;gap:8px;font-size:12px;font-weight:600;color:#444;cursor:pointer;padding:5px 0}.dfi{padding:5px 0 5px 4px;border-top:1px dashed #f1f1f1}.dfi-r{display:flex;gap:6px;align-items:flex-start}.dfi-v{flex-shrink:0;font-size:10px;font-weight:700;padding:2px 7px;border-radius:10px}.dfi-t{font-size:11px;color:#333;line-height:1.4}.dfi-n{font-size:11px;color:#666;margin:3px 0 0 4px}.dsec .det-imgs img{width:64px;height:64px;cursor:zoom-in}';document.head.appendChild(st)})();
+async function exportHistPDF(idx){
+  if(history[idx]&&history[idx]._noimg)await ensureFull(idx);
   const r = history[idx];
   if(!r) return;
   const pct = r.pct;
