@@ -758,7 +758,7 @@ html.has-bg #gate{background:linear-gradient(rgba(8,3,1,var(--app-dim,0)),rgba(8
 
 <script>
 /* auto-update: ตรวจเวอร์ชันใหม่ทุกครั้งที่เปิด ใช้ลิงก์เดิมได้ */
-window.APP_BUILD="1796133924";
+window.APP_BUILD="1796134036";
 (function(){try{if(!navigator.onLine)return;fetch(location.pathname+"?_="+Date.now(),{cache:"no-store"}).then(r=>r.text()).then(t=>{var m=t.match(/APP_BUILD="(\d+)"/);if(m&&m[1]!==window.APP_BUILD&&+m[1]>+window.APP_BUILD){var k="cc_rl",n=+sessionStorage.getItem(k)||0;if(n>=2)return;sessionStorage.setItem(k,n+1);var u=new URL(location.href);u.searchParams.set("_b",m[1]);location.replace(u.toString())}}).catch(function(){})}catch(e){}})();
 </script>
 <script>
@@ -1713,17 +1713,23 @@ function printSummary(){
 </div>
 </body></html>`;
 
-  const blob = new Blob([html],{type:'text/html'});
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href=url;
-  a.download=`สรุปผู้บริหาร_${latest.branch}_${latest.date}.html`;
-  a.style.display='none';
-  document.body.appendChild(a);
-  a.click();
-  setTimeout(()=>{document.body.removeChild(a);URL.revokeObjectURL(url)},100);
-  showToast('ดาวน์โหลดเรียบร้อย — กด Ctrl+P บันทึกเป็น PDF');
+  showReportDoc(html,`สรุปผู้บริหาร_${latest.branch}_${latest.date}.html`);
 }
+
+
+// ===== เปิดรายงานในแอพ (iPad/iPhone ดาวน์โหลดไฟล์ HTML ไม่ได้ผล) → พิมพ์/บันทึก PDF =====
+function showReportDoc(html,fname){
+  let o=document.getElementById('rpt-ov');if(o)o.remove();
+  o=document.createElement('div');o.id='rpt-ov';o.style.cssText='position:fixed;inset:0;z-index:99998;background:#222;display:flex;flex-direction:column';
+  o.innerHTML='<div style="display:flex;gap:8px;padding:8px 10px;background:#111;align-items:center;flex-wrap:wrap"><button id="rpt-pr" style="padding:9px 14px;border:0;border-radius:10px;background:#E8540C;color:#fff;font-weight:700;font-size:14px">🖨️ พิมพ์ / บันทึกเป็น PDF</button><button id="rpt-sh" style="padding:9px 12px;border:0;border-radius:10px;background:#fff;font-size:14px">📤 แชร์ไฟล์</button><span style="flex:1"></span><button id="rpt-x" style="padding:9px 14px;border:0;border-radius:10px;background:#444;color:#fff;font-size:14px">✕ ปิด</button></div><iframe id="rpt-fr" style="flex:1;border:0;background:#fff;width:100%"></iframe>';
+  document.body.appendChild(o);
+  const fr=o.querySelector('#rpt-fr');fr.srcdoc=html;
+  o.querySelector('#rpt-x').onclick=()=>o.remove();
+  o.querySelector('#rpt-pr').onclick=()=>{try{fr.contentWindow.focus();fr.contentWindow.print()}catch(e){showToast('พิมพ์ไม่ได้ ลองกด 📤 แชร์ไฟล์')}};
+  o.querySelector('#rpt-sh').onclick=async()=>{const f=new File([html],fname,{type:'text/html'});
+    try{if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f]});return}}catch(e){if(e&&e.name==='AbortError')return}
+    const a=document.createElement('a');a.href=URL.createObjectURL(f);a.download=fname;document.body.appendChild(a);a.click();a.remove()};
+  showToast('เปิดรายงานแล้ว — กด "พิมพ์ / บันทึกเป็น PDF" แล้วเลือก บันทึกลงไฟล์')}
 
 function autoSave(){
   try{
@@ -2000,16 +2006,7 @@ async function exportHistPDF(idx){
   </div>
   </body></html>`;
 
-  const blob = new Blob([htmlOut],{type:'text/html'});
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href=url;
-  a.download=`สรุปผู้บริหาร_${r.branch}_${r.date}.html`;
-  a.style.display='none';
-  document.body.appendChild(a);
-  a.click();
-  setTimeout(()=>{document.body.removeChild(a);URL.revokeObjectURL(url)},100);
-  showToast(`📄 ดาวน์โหลดเรียบร้อย — ${r.branch} · กด Ctrl+P บันทึกเป็น PDF`);
+  showReportDoc(htmlOut,`สรุปผู้บริหาร_${r.branch}_${r.date}.html`);
 }
 
 function exportHist(){
