@@ -758,7 +758,7 @@ html.has-bg #gate{background:linear-gradient(rgba(8,3,1,var(--app-dim,0)),rgba(8
 
 <script>
 /* auto-update: ตรวจเวอร์ชันใหม่ทุกครั้งที่เปิด ใช้ลิงก์เดิมได้ */
-window.APP_BUILD="1796117531";
+window.APP_BUILD="1796117625";
 (function(){try{if(!navigator.onLine)return;fetch(location.pathname+"?_="+Date.now(),{cache:"no-store"}).then(r=>r.text()).then(t=>{var m=t.match(/APP_BUILD="(\d+)"/);if(m&&m[1]!==window.APP_BUILD&&+m[1]>+window.APP_BUILD){var k="cc_rl",n=+sessionStorage.getItem(k)||0;if(n>=2)return;sessionStorage.setItem(k,n+1);var u=new URL(location.href);u.searchParams.set("_b",m[1]);location.replace(u.toString())}}).catch(function(){})}catch(e){}})();
 </script>
 <script>
@@ -2560,7 +2560,7 @@ async function startAuth(){
   const deny=(si)=>{const n=ownerOf(SECTIONS[si].title);showToast(n?'🔒 หมวดนี้เป็นของ '+n+' — ติ๊กได้เฉพาะผู้ดูแลหมวดนั้น':'🔒 หมวดนี้ยังไม่ได้กำหนดผู้ดูแล — เฉพาะผู้ดูแลระบบติ๊กได้')};
   const _sv=setVal;setVal=function(si,ii,v){if(!canTick(si)){deny(si);return}_sv(si,ii,v)};
   const _ae=addEvid;addEvid=function(k,inp){const si=+k.split('-')[0];if(!canTick(si)){inp.value='';deny(si);return}_ae(k,inp)};
-  const _ed=editRecord;editRecord=function(i){if(isAdmin()){_ed(i);return}askAdminPin(()=>_ed(i))};
+  const _ed0=editRecord;const _ed=function(i){try{if(!history[i]){showToast('ไม่พบรายการนี้ ลองกด 🔄 ซิงค์ แล้วเปิดใหม่');return}_ed0(i)}catch(e){showToast('⚠️ แก้ไขไม่ได้: '+(e&&e.message||e));console.error(e)}};editRecord=function(i){if(isAdmin()){_ed(i);return}askAdminPin(()=>_ed(i))};
   function askAdminPin(done){
     const O=getOwners();if(!O.pins[ADMIN_KEY]){showToast('ยังไม่ได้ตั้งรหัสผู้ดูแลระบบ');return}
     let m=document.getElementById('adm-pin');if(m)m.remove();m=document.createElement('div');m.id='adm-pin';m.className='rcp-modal';m.style.cssText='display:flex;z-index:10000;justify-content:center;background:rgba(0,0,0,.85)';
