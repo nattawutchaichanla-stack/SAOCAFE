@@ -758,7 +758,7 @@ html.has-bg #gate{background:linear-gradient(rgba(8,3,1,var(--app-dim,0)),rgba(8
 
 <script>
 /* auto-update: ตรวจเวอร์ชันใหม่ทุกครั้งที่เปิด ใช้ลิงก์เดิมได้ */
-window.APP_BUILD="1796134629";
+window.APP_BUILD="1796134865";
 (function(){try{if(!navigator.onLine)return;fetch(location.pathname+"?_="+Date.now(),{cache:"no-store"}).then(r=>r.text()).then(t=>{var m=t.match(/APP_BUILD="(\d+)"/);if(m&&m[1]!==window.APP_BUILD&&+m[1]>+window.APP_BUILD){var k="cc_rl",n=+sessionStorage.getItem(k)||0;if(n>=2)return;sessionStorage.setItem(k,n+1);var u=new URL(location.href);u.searchParams.set("_b",m[1]);location.replace(u.toString())}}).catch(function(){})}catch(e){}})();
 </script>
 <script>
@@ -1085,9 +1085,32 @@ function setPend(o){try{localStorage.setItem('cc_pending',JSON.stringify(o))}cat
 function markPend(id,t){const o=pend();o[id]=t;setPend(o)}
 function recISO(r){return r.ua||new Date(r.id).toISOString()}
 function cloudBadge(t,c){const b=document.getElementById('cloud-badge');if(b){b.textContent=t;b.style.color=c||'#DFAF7C'}}
-async function sbList(){const r=await fetch(SB_URL+'/rest/v1/audits?select=id,updated_at,del:data->>deleted&order=id.desc&limit=2000',{headers:sbH()});if(!r.ok)throw new Error('list '+r.status);return r.json()}
+async function sbList(){const r=await fetch(SB_URL+'/rest/v1/audits?select=id,updated_at,del:data->>deleted,pk:data->>_pk,nm:data->>_noimg&id=lt.100000000000000&order=id.desc&limit=2000',{headers:sbH()});if(!r.ok)throw new Error('list '+r.status);return r.json()}
 async function sbGet(id){const r=await fetch(SB_URL+'/rest/v1/audits?select=data&id=eq.'+id,{headers:sbH()});if(!r.ok)throw new Error('get '+r.status);const j=await r.json();return j[0]?j[0].data:null}
-async function sbPutSafe(rec){try{await sbPut(rec)}catch(e){if(rec.deleted)throw e;const c=stripRec(rec);if(c===rec)throw e;window._upWarn='รูปใหญ่เกินส่งไม่ได้ ส่งเฉพาะข้อความ';await sbPut(c)}}
+// ===== รูปขึ้นส่วนกลาง: บีบอัด + แบ่งเก็บเป็นชุดย่อย (แถว id = auditId*100+k) =====
+function shrinkImg(d){return new Promise(res=>{if(!d||d.length<80000){res(d);return}const im=new Image();im.onload=()=>{try{const M=800,s=Math.min(1,M/Math.max(im.width,im.height));const cv=document.createElement('canvas');cv.width=Math.round(im.width*s);cv.height=Math.round(im.height*s);cv.getContext('2d').drawImage(im,0,0,cv.width,cv.height);const o=cv.toDataURL('image/jpeg',0.6);res(o.length<d.length?o:d)}catch(e){res(d)}};im.onerror=()=>res(d);im.src=d})}
+async function sbRow(id,data,iso){const r=await fetch(SB_URL+'/rest/v1/audits?on_conflict=id',{method:'POST',headers:sbH({Prefer:'resolution=merge-duplicates,return=minimal'}),body:JSON.stringify({id,branch:'',audit_date:'',pct:0,data,updated_at:iso})});if(!r.ok)throw new Error('photo '+r.status)}
+async function packRec(rec){
+  const U=[],idx=new Map(),c=JSON.parse(JSON.stringify(rec));
+  const take=async arr=>{const o=[];for(const d of arr||[]){if(!idx.has(d)){idx.set(d,U.length);U.push(await shrinkImg(d))}o.push(idx.get(d))}return o};
+  for(const s of c.sections||[]){for(const f of s.fails||[]){f.pi=await take(f.images);f.images=[]}for(const a of s.allItems||[]){a.pi=await take(a.images);a.images=[]}}
+  const chunks=[];let cur=[],sz=0;for(const d of U){if(cur.length&&sz+d.length>600000){chunks.push(cur);cur=[];sz=0}cur.push(d);sz+=d.length}if(cur.length)chunks.push(cur);
+  c._pk=chunks.length;c._pn=U.length;delete c._noimg;return {c,chunks}}
+async function sbPutFull(rec){
+  if(rec._noimg||!hasImgs(rec)){await sbPut(rec);return}
+  const {c,chunks}=await packRec(rec),iso=recISO(rec);
+  for(let k=0;k<chunks.length;k++)await sbRow(rec.id*100+k+1,{deleted:true,ph:{aid:rec.id,k,imgs:chunks[k]}},iso);
+  await sbPut(c)}
+async function sbGetFull(id){
+  const d=await sbGet(id);if(!d||d.deleted||!d._pk)return d;
+  const ids=[];for(let k=1;k<=d._pk;k++)ids.push(id*100+k);
+  const r=await fetch(SB_URL+'/rest/v1/audits?select=id,data&id=in.('+ids.join(',')+')',{headers:sbH()});if(!r.ok)throw new Error('photos '+r.status);
+  const rows=await r.json(),U=[];let ok=true;
+  for(let k=1;k<=d._pk;k++){const row=rows.find(x=>Number(x.id)===id*100+k);if(!row||!row.data||!row.data.ph){ok=false;break}row.data.ph.imgs.forEach(g=>U.push(g))}
+  const fill=a=>{a.images=ok?(a.pi||[]).map(i=>U[i]).filter(Boolean):[];delete a.pi};
+  (d.sections||[]).forEach(s=>{(s.fails||[]).forEach(fill);(s.allItems||[]).forEach(fill)});
+  delete d._pk;delete d._pn;if(!ok)d._noimg=true;return d}
+async function sbPutSafe(rec){try{await sbPutFull(rec)}catch(e){if(rec.deleted)throw e;const c=stripRec(rec);if(c===rec)throw e;window._upWarn='รูปใหญ่เกินส่งไม่ได้ ส่งเฉพาะข้อความ';await sbPut(c)}}
 async function sbPut(rec){const r=await fetch(SB_URL+'/rest/v1/audits?on_conflict=id',{method:'POST',headers:sbH({Prefer:'resolution=merge-duplicates,return=minimal'}),body:JSON.stringify({id:rec.id,branch:rec.branch||'',audit_date:rec.date||'',pct:rec.pct||0,data:rec,updated_at:recISO(rec)})});if(!r.ok)throw new Error('save '+r.status)}
 async function syncCloud(manual){
   if(!AUTH.user){if(manual)showToast('ยังไม่ได้ล็อกอิน');return}
@@ -1096,7 +1119,7 @@ async function syncCloud(manual){
   syncing=true;cloudBadge('☁️ กำลังซิงค์…');
   try{
     const rows=await sbList();
-    const cloud=new Map(rows.map(x=>[Number(x.id),{t:Date.parse(x.updated_at),del:x.del==='true'}]));
+    const cloud=new Map(rows.map(x=>[Number(x.id),{t:Date.parse(x.updated_at),del:x.del==='true',pk:x.pk,nm:x.nm}]));
     const sRow=cloud.get(1);cloud.delete(1);cloud.delete(2);
     window._upErr=null;window._upWarn=null;
     const P=pend();
@@ -1113,9 +1136,10 @@ async function syncCloud(manual){
       if(P[id])continue;
       const i=history.findIndex(x=>x.id===id);
       if(c.del){if(i>=0)history.splice(i,1);continue}
-      if(i<0){const d=await sbGet(id);if(d&&!d.deleted){history.push(d);fullLoaded.add(id)}continue}
+      if(i<0){const d=await sbGetFull(id);if(d&&!d.deleted){history.push(d);fullLoaded.add(id)}continue}
+      if(!history[i]._noimg&&c.nm==='true'&&hasImgs(history[i])){try{await sbPutSafe(history[i])}catch(e){window._upErr=(e&&e.message)||'error'}continue}
       const lt=Date.parse(recISO(history[i]));
-      if(c.t>lt+1000||(history[i]._noimg&&!fullLoaded.has(id))){const d=await sbGet(id);if(d&&!d.deleted)history[i]=d;fullLoaded.add(id)}
+      if(c.t>lt+1000||(history[i]._noimg&&c.nm!=='true'&&!fullLoaded.has(id))){const d=await sbGetFull(id);if(d&&!d.deleted)history[i]=d;fullLoaded.add(id)}
       else if(lt>c.t+1000&&!history[i]._noimg){await sbPutSafe(history[i])}
     }
     for(const r of history.slice()){if(!cloud.has(r.id)&&!P[r.id]){try{await sbPutSafe(r)}catch(e){window._upErr=(e&&e.message)||'error'}}}
@@ -1872,7 +1896,7 @@ function zoomImg(src){
 async function ensureFull(i){
   const r=history[i];if(!r||!r._noimg)return r;
   showToast('⏳ กำลังดึงรูปจากส่วนกลาง…');
-  try{const d=await sbGet(r.id);if(d&&!d.deleted&&!d._noimg){history[i]=d;try{fullLoaded.add(r.id)}catch(e){}return d}}catch(e){}
+  try{const d=await sbGetFull(r.id);if(d&&!d.deleted&&!d._noimg){history[i]=d;try{fullLoaded.add(r.id)}catch(e){}return d}}catch(e){}
   showToast('ดึงรูปจากส่วนกลางไม่ได้ (รูปอาจยังไม่ถูกส่งจากเครื่องที่บันทึก)');return history[i]}
 async function toggleDet(idx){
   const d=document.getElementById('hdet-'+idx),b=document.getElementById('ebtn-'+idx);if(!d)return;
@@ -2182,7 +2206,7 @@ function failsHtml(fails){
       (g[n].length>10?'<li>… และอีก '+(g[n].length-10)+' รายการ</li>':'')+'</ul></div>').join('')}
 async function syncSettings(sRow){
   const S=getOwners();const lt=Date.parse(S.ua||'')||0;
-  if(sRow&&sRow.t>lt+1000){const d=await sbGet(1);if(d&&d.settings){setOwners({members:d.members||OWN_DEF.members,map:d.map||{},pins:d.pins||{},salt:d.salt||'',bg:d.bg||null,ua:d.ua},true);if(AUTH.user&&!sessionOK(lsGet('cc_session','null')))logout();return}}
+  if(sRow&&sRow.t>lt+1000){const d=await sbGetFull(1);if(d&&d.settings){setOwners({members:d.members||OWN_DEF.members,map:d.map||{},pins:d.pins||{},salt:d.salt||'',bg:d.bg||null,ua:d.ua},true);if(AUTH.user&&!sessionOK(lsGet('cc_session','null')))logout();return}}
   if((!sRow&&S.ua)||(sRow&&lt>sRow.t+1000)){await sbPut({id:1,settings:true,members:S.members,map:S.map,pins:S.pins,salt:S.salt,bg:S.bg||null,ua:S.ua})}}
 function openSettings(){
   let m=document.getElementById('set-modal');if(m)m.remove();
@@ -2673,7 +2697,7 @@ async function startAuth(){
   const _sv=setVal;setVal=function(si,ii,v){if(!canTick(si)){deny(si);return}_sv(si,ii,v)};
   const _ae=addEvid;addEvid=function(k,inp){const si=+k.split('-')[0];if(!canTick(si)){inp.value='';deny(si);return}_ae(k,inp)};
   const _ed0=editRecord;const _ed=async function(i){try{let r=history[i];if(!r){showToast('ไม่พบรายการนี้ ลองกด 🔄 ซิงค์ แล้วเปิดใหม่');return}
-    if(r._noimg){showToast('⏳ กำลังโหลดข้อมูลและรูปเต็มจากส่วนกลาง…');let d=null;try{d=await sbGet(r.id)}catch(e){}
+    if(r._noimg){showToast('⏳ กำลังโหลดข้อมูลและรูปเต็มจากส่วนกลาง…');let d=null;try{d=await sbGetFull(r.id)}catch(e){}
       if(d&&!d.deleted&&!d._noimg){history[i]=d;try{fullLoaded.add(r.id)}catch(e){}}
       else{if(!confirm('ดึงรูปเดิมจากส่วนกลางไม่ได้ (ไม่มีเน็ต หรือรายการนี้ยังไม่ขึ้นส่วนกลาง)\n\nจะแก้ไขต่อโดยไม่มีรูปเดิมไหม?\n(ถ้ากดบันทึก รูปเดิมของรายการนี้จะหายไป)'))return;history[i]=Object.assign({},r,{_noimg:false})}}
     _ed0(i)}catch(e){showToast('⚠️ แก้ไขไม่ได้: '+(e&&e.message||e));console.error(e)}};editRecord=function(i){if(isAdmin()){_ed(i);return}askAdminPin(()=>_ed(i))};
