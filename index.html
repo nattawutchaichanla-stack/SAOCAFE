@@ -520,7 +520,7 @@ html.has-bg #gate{background:linear-gradient(rgba(8,3,1,var(--app-dim,0)),rgba(8
 .bg-li.add{display:flex;align-items:center;justify-content:center;font-size:28px;color:#e8d9cc;cursor:pointer;border-style:dashed}
 .aud-chips{display:flex;gap:6px;margin-top:6px;flex-wrap:wrap}.aud-chips button{padding:5px 14px;border-radius:999px;border:1.5px solid #d9d2c3;background:transparent;color:inherit;font-size:12px;font-family:inherit;opacity:.75}.aud-chips button.on{background:#E8742A;border-color:#E8742A;color:#fff;opacity:1;font-weight:700}
 .rcp-btn{margin:6px 0 2px;padding:7px 14px;border-radius:999px;border:1.5px solid #C9A84C;background:rgba(201,168,76,.12);color:inherit;font-size:12px;font-weight:600;font-family:inherit}.rcp-modal{display:none;position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.78);flex-direction:column;align-items:center;justify-content:flex-start}.rcp-head{width:100%;max-width:900px;display:flex;align-items:center;justify-content:space-between;padding:12px 16px;color:#fff;font-weight:700;font-size:15px}.rcp-x{width:44px;height:44px;border-radius:50%;border:none;background:#E8742A;color:#fff;font-size:18px}.rcp-body{width:100%;max-width:900px;flex:1;overflow:auto;-webkit-overflow-scrolling:touch;padding:0 10px 30px}.rcp-body img{width:100%;display:block;background:#fff;border-radius:10px;margin-bottom:10px}.rcp-note{color:#bbb;font-size:11px;text-align:center}
-.mnu-open{width:100%;margin:0 0 10px;min-height:46px;border-radius:14px;border:1.5px solid #C9A84C;background:rgba(201,168,76,.14);color:inherit;font:700 14px inherit;font-family:inherit}.mnu-ctl{width:100%;max-width:900px;padding:0 12px 8px}#mnu-q{width:100%;box-sizing:border-box;padding:12px 14px;border-radius:12px;border:none;font-size:16px;font-family:inherit;background:#fff;color:#222}.mnu-cats{display:flex;gap:6px;overflow-x:auto;padding:8px 0 2px}.mnu-cats button{flex:none;padding:6px 12px;border-radius:999px;border:1px solid rgba(255,255,255,.3);background:transparent;color:#fff;font-size:12px;font-family:inherit}.mnu-cats button.on{background:#E8742A;border-color:#E8742A}.mnu-row{display:flex;align-items:center;gap:10px;background:rgba(255,255,255,.1);border-radius:12px;padding:8px;margin-bottom:8px;color:#fff}.mnu-row img,.mnu-ph{width:52px;height:52px;border-radius:10px;object-fit:cover;flex:none;margin:0;display:flex;align-items:center;justify-content:center;background:rgba(255,255,255,.12)}.mnu-t{flex:1;min-width:0;display:flex;flex-direction:column}.mnu-t b{font-size:14px}.mnu-t span{font-size:11px;opacity:.75}.mnu-b{flex:none;font-size:12px;font-weight:700;color:#E8742A;background:#fff;border-radius:999px;padding:6px 10px}.mnu-row.no{opacity:.55}.mnu-row.no .mnu-b{background:transparent;color:#ccc;font-weight:400}
+.mnu-top{position:sticky;top:0;z-index:5;padding:10px 0 6px;background:rgba(14,12,10,.92);backdrop-filter:blur(8px)}.mnu-h{font-weight:800;font-size:16px;margin-bottom:8px;color:#fff}#pane-menu{padding-bottom:140px}.mnu-open{width:100%;margin:0 0 10px;min-height:46px;border-radius:14px;border:1.5px solid #C9A84C;background:rgba(201,168,76,.14);color:inherit;font:700 14px inherit;font-family:inherit}.mnu-ctl{width:100%;max-width:900px;padding:0 12px 8px}#mnu-q{width:100%;box-sizing:border-box;padding:12px 14px;border-radius:12px;border:none;font-size:16px;font-family:inherit;background:#fff;color:#222}.mnu-cats{display:flex;gap:6px;overflow-x:auto;padding:8px 0 2px}.mnu-cats button{flex:none;padding:6px 12px;border-radius:999px;border:1px solid rgba(255,255,255,.3);background:transparent;color:#fff;font-size:12px;font-family:inherit}.mnu-cats button.on{background:#E8742A;border-color:#E8742A}.mnu-row{display:flex;align-items:center;gap:10px;background:rgba(255,255,255,.1);border-radius:12px;padding:8px;margin-bottom:8px;color:#fff}.mnu-row img,.mnu-ph{width:52px;height:52px;border-radius:10px;object-fit:cover;flex:none;margin:0;display:flex;align-items:center;justify-content:center;background:rgba(255,255,255,.12)}.mnu-t{flex:1;min-width:0;display:flex;flex-direction:column}.mnu-t b{font-size:14px}.mnu-t span{font-size:11px;opacity:.75}.mnu-b{flex:none;font-size:12px;font-weight:700;color:#E8742A;background:#fff;border-radius:999px;padding:6px 10px}.mnu-row.no{opacity:.55}.mnu-row.no .mnu-b{background:transparent;color:#ccc;font-weight:400}
 </style>
 </head>
 <body>
@@ -548,6 +548,7 @@ html.has-bg #gate{background:linear-gradient(rgba(8,3,1,var(--app-dim,0)),rgba(8
     <button class="ptab active" id="tab-form" onclick="switchTab('form')" aria-label="กรอกใบตรวจ"><svg viewBox="0 0 24 24"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg><span class="tl">กรอก</span></button>
     <button class="ptab" id="tab-hist" onclick="switchTab('hist')" aria-label="ประวัติ"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><span class="tl">ประวัติ</span><span class="tbadge"><span id="hist-cnt">0</span></span></button>
     <button class="ptab" id="tab-summary" onclick="switchTab('summary')" aria-label="สรุปผู้บริหาร"><svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h8"/></svg><span class="tl">สรุป</span></button>
+    <button class="ptab" id="tab-menu" onclick="switchTab('menu')" aria-label="สูตรเมนู"><svg viewBox="0 0 24 24"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/><path d="M9 7h7M9 11h5"/></svg><span class="tl">สูตร</span></button>
   </div>
 
   <div id="pane-form">
@@ -555,7 +556,6 @@ html.has-bg #gate{background:linear-gradient(rgba(8,3,1,var(--app-dim,0)),rgba(8
       <div><h2>ชาวคาเฟ่ — ใบตรวจสอบมาตรฐานสาขา</h2><p>ร้านเครื่องดื่ม · QA-CC-001</p></div>
       <div class="prog-wrap"><div class="prog-bar"><div class="prog-fill" id="prog-fill" style="width:0%"></div></div><div class="prog-txt" id="prog-txt">0%</div></div>
     </div>
-    <button type="button" id="mnu-open" class="mnu-open">📖 ค้นหาเมนู · ดูสูตร</button>
     <div class="info-grid">
       <div class="info-field"><label>ชื่อสาขา</label><select id="f-branch"><option value="">— เลือกสาขา —</option><option value="รังสรรค์ สาขาบางซ่อน" data-code="RS002">รังสรรค์ สาขาบางซ่อน (RS002)</option><option value="รังสรรค์ สาขา SCG" data-code="RS003">รังสรรค์ สาขา SCG (RS003)</option><option value="RANGSAN สาขา สุวรรณภูมิ" data-code="RS004">RANGSAN สาขา สุวรรณภูมิ (RS004)</option><option value="ชาว คาเฟ่ สาขาบางซื่อ" data-code="SA001">ชาว คาเฟ่ สาขาบางซื่อ (SA001)</option><option value="ชาว คาเฟ่ สาขาโยธินฯ" data-code="SA005">ชาว คาเฟ่ สาขาโยธินฯ (SA005)</option><option value="ชาว คาเฟ่ ศูนย์ราชการ" data-code="SA007">ชาว คาเฟ่ ศูนย์ราชการ (SA007)</option><option value="ชาว คาเฟ่ ร้อยเอ็ด" data-code="SA008">ชาว คาเฟ่ ร้อยเอ็ด (SA008)</option><option value="ชาว คาเฟ่ เซ็นทรัลมารีน่า" data-code="SA009">ชาว คาเฟ่ เซ็นทรัลมารีน่า (SA009)</option><option value="ชาว คาเฟ่ สาขาสำโรง" data-code="SA010">ชาว คาเฟ่ สาขาสำโรง (SA010)</option><option value="ชาว คาเฟ่ สาขากิ่งแก้ว" data-code="SA011">ชาว คาเฟ่ สาขากิ่งแก้ว (SA011)</option><option value="ชาวคาเฟ่ สาขานิคมพัฒนา" data-code="SA012">ชาวคาเฟ่ สาขานิคมพัฒนา (SA012)</option><option value="ร้านชาวคาเฟ่ สาขา ราม2" data-code="SAO019">ร้านชาวคาเฟ่ สาขา ราม2 (SAO019)</option></select></div>
       <div class="info-field"><label>รหัสสาขา</label><input type="text" placeholder="RS-001" id="f-code"></div>
@@ -741,6 +741,7 @@ html.has-bg #gate{background:linear-gradient(rgba(8,3,1,var(--app-dim,0)),rgba(8
     </div>
   </div>
 </div>
+<div id="pane-menu" style="display:none"></div>
 <div id="pane-hist" style="display:none">
     <div style="display:flex;gap:8px;margin-bottom:12px">
   <button onclick="syncCloud(true);liveTick(true)" style="flex:1;padding:9px;background:#144273;color:#fff;border:1px solid #DFAF7C;border-radius:8px;font-size:12px;font-weight:600;cursor:pointer;font-family:inherit">🔄 ซิงค์</button>
@@ -1533,6 +1534,9 @@ function switchTab(t){
   document.getElementById('tab-form').className='ptab'+(t==='form'?' active':'');
   document.getElementById('tab-hist').className='ptab'+(t==='hist'?' active':'');
   document.getElementById('tab-summary').className='ptab'+(t==='summary'?' active':'');
+  document.getElementById('pane-menu').style.display=t==='menu'?'block':'none';
+  document.getElementById('tab-menu').className='ptab'+(t==='menu'?' active':'');
+  if(t==='menu')renderMenuPane();
   if(t==='hist')renderHist();
   if(t==='summary')renderSummary();
 }
@@ -2080,7 +2084,7 @@ setTimeout(loadDraft,100);
   // 4) tabs: keep scroll position per tab, aria, quick bar visibility
   const _switchTab=switchTab,pos={};let cur='form';
   switchTab=function(t){pos[cur]=window.scrollY;_switchTab(t);cur=t;
-    ['form','hist','summary'].forEach(x=>{const b=$('tab-'+x);if(b)b.setAttribute('aria-selected',x===t)});
+    ['form','hist','summary','menu'].forEach(x=>{const b=$('tab-'+x);if(b)b.setAttribute('aria-selected',x===t)});
     const q=$('qbar');if(q)q.style.display=t==='form'?'flex':'none';const sh=$('sticky-head');if(sh)sh.style.display=t==='form'?'block':'none';
     window.scrollTo({top:t==='form'?(pos.form||0):0,behavior:'instant'in window?'instant':'auto'})};
   // 5) save guard: branch required, jump to unfilled
@@ -2589,20 +2593,18 @@ m.innerHTML='<div class="rcp-head"><div class="rcp-ttl">📖 สูตร: '+ttl
 m.style.display='flex';document.body.style.overflow='hidden';
 const close=()=>{m.style.display='none';document.body.style.overflow=''};m.querySelector('.rcp-x').onclick=close;m.onclick=e=>{if(e.target===m)close()};m.querySelector('.rcp-body').scrollTop=0}
 
-function openMenuSearch(){let m=document.getElementById('mnu-modal');if(!m){m=document.createElement('div');m.id='mnu-modal';m.className='rcp-modal';m.style.zIndex=9990;m.style.background='rgba(10,8,6,.95)';document.body.appendChild(m)}
+let _mnuState={cat:'',q:''};
+function renderMenuPane(){const m=document.getElementById('pane-menu');if(!m)return;
 const rows=[];SECTIONS.forEach((sec,si)=>sec.items.forEach((it,ii)=>{const t=String(it.t);if(!t.startsWith('🍽️'))return;const mm=t.replace(/^🍽️\s*/,'').match(/^\[([^\]]*)\]\s*(.*?)(?: — (.*?))?(?: · ตรงเมนู)?$/);if(!mm)return;rows.push({si,ii,cat:mm[1],name:mm[2],price:mm[3]||'',rp:!!it.rp,mi:it.mi})}));
-const cats=[...new Set(rows.map(r=>r.cat))];
-m.innerHTML='<div class="rcp-head"><div class="rcp-ttl">📖 ค้นหาเมนู · ดูสูตร</div><button type="button" class="rcp-x" aria-label="ปิด">✕</button></div><div class="mnu-ctl"><input id="mnu-q" type="search" placeholder="พิมพ์ชื่อเมนู เช่น อเมริกาโน่ ชาไทย โกโก้" autocomplete="off"><div class="mnu-cats" id="mnu-cats"><button type="button" class="on" data-c="">ทั้งหมด</button>'+cats.map(c=>'<button type="button" data-c="'+c.replace(/"/g,'&quot;')+'">'+c.replace(/</g,'&lt;')+'</button>').join('')+'<button type="button" data-c="__r">มีสูตร</button></div></div><div class="rcp-body" id="mnu-list"></div>';
-let cat='',q='';const esc=x=>String(x).replace(/&/g,'&amp;').replace(/</g,'&lt;');
-function draw(){const k=q.trim().toLowerCase();const l=rows.filter(r=>(!cat||(cat==='__r'?r.rp:r.cat===cat))&&(!k||(r.name+' '+r.cat+' '+r.price).toLowerCase().includes(k)));
- document.getElementById('mnu-list').innerHTML=l.length?l.map(r=>'<div class="mnu-row'+(r.rp?'':' no')+'" data-s="'+r.si+'" data-i="'+r.ii+'">'+(r.mi!==undefined?'<img src="'+MENU_PH[r.mi]+'" alt="">':'<div class="mnu-ph">🍽️</div>')+'<div class="mnu-t"><b>'+esc(r.name)+'</b><span>'+esc(r.cat)+(r.price?' · '+esc(r.price):'')+'</span></div><div class="mnu-b">'+(r.rp?'📖 สูตร':'ไม่มีสูตร')+'</div></div>').join(''):'<div class="rcp-note" style="padding:30px">ไม่พบเมนูที่ค้นหา</div>'}
-const close=()=>{m.style.display='none';document.body.style.overflow=''};
-m.querySelector('.rcp-x').onclick=close;m.onclick=e=>{if(e.target===m)close()};
-m.querySelector('#mnu-q').oninput=e=>{q=e.target.value;draw()};
-m.querySelector('#mnu-cats').onclick=e=>{const b=e.target.closest('button');if(!b)return;cat=b.dataset.c;m.querySelectorAll('#mnu-cats button').forEach(x=>x.classList.toggle('on',x===b));draw()};
+const cats=[...new Set(rows.map(r=>r.cat))];const esc=x=>String(x).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"/g,'&quot;');
+if(!m.dataset.built){m.dataset.built='1';
+m.innerHTML='<div class="mnu-top"><div class="mnu-h">📖 สูตรเมนู</div><input id="mnu-q" type="search" placeholder="ค้นหาเมนู เช่น อเมริกาโน่ ชาไทย โกโก้" autocomplete="off"><div class="mnu-cats" id="mnu-cats"><button type="button" class="on" data-c="">ทั้งหมด</button>'+cats.map(c=>'<button type="button" data-c="'+esc(c)+'">'+esc(c)+'</button>').join('')+'<button type="button" data-c="__r">มีสูตร</button></div></div><div id="mnu-list"></div>';
+const draw=()=>{const k=_mnuState.q.trim().toLowerCase(),cat=_mnuState.cat;const l=rows.filter(r=>(!cat||(cat==='__r'?r.rp:r.cat===cat))&&(!k||(r.name+' '+r.cat+' '+r.price).toLowerCase().includes(k)));
+ document.getElementById('mnu-list').innerHTML=l.length?l.map(r=>'<div class="mnu-row'+(r.rp?'':' no')+'" data-s="'+r.si+'" data-i="'+r.ii+'">'+(r.mi!==undefined?'<img src="'+MENU_PH[r.mi]+'" alt="">':'<div class="mnu-ph">🍽️</div>')+'<div class="mnu-t"><b>'+esc(r.name)+'</b><span>'+esc(r.cat)+(r.price?' · '+esc(r.price):'')+'</span></div><div class="mnu-b">'+(r.rp?'📖 สูตร':'ไม่มีสูตร')+'</div></div>').join(''):'<div class="rcp-note" style="padding:30px">ไม่พบเมนูที่ค้นหา</div>'};
+m.querySelector('#mnu-q').oninput=e=>{_mnuState.q=e.target.value;draw()};
+m.querySelector('#mnu-cats').onclick=e=>{const b=e.target.closest('button');if(!b)return;_mnuState.cat=b.dataset.c;m.querySelectorAll('#mnu-cats button').forEach(x=>x.classList.toggle('on',x===b));draw()};
 m.querySelector('#mnu-list').onclick=e=>{const r=e.target.closest('.mnu-row');if(!r||r.classList.contains('no'))return;openRecipe(+r.dataset.s,+r.dataset.i)};
-draw();m.style.display='flex';document.body.style.overflow='hidden'}
-document.getElementById('mnu-open').addEventListener('click',openMenuSearch);
+draw()}}
 function setBranch(v){const e=document.getElementById('f-branch');if(!e)return;if(v&&![...e.options].some(o=>o.value===v)){const o=document.createElement('option');o.value=v;o.textContent=v;e.appendChild(o)}e.value=v||''}
 (function(){const e=document.getElementById('f-branch');if(!e)return;e.addEventListener('change',()=>{const o=e.selectedOptions[0],c=document.getElementById('f-code');if(o&&o.dataset.code&&c){c.value=o.dataset.code}if(c)c.dispatchEvent(new Event('input'))})})();
 
