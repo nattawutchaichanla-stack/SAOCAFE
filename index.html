@@ -758,7 +758,7 @@ html.has-bg #gate{background:linear-gradient(rgba(8,3,1,var(--app-dim,0)),rgba(8
 
 <script>
 /* auto-update: ตรวจเวอร์ชันใหม่ทุกครั้งที่เปิด ใช้ลิงก์เดิมได้ */
-window.APP_BUILD="1796134036";
+window.APP_BUILD="1796134629";
 (function(){try{if(!navigator.onLine)return;fetch(location.pathname+"?_="+Date.now(),{cache:"no-store"}).then(r=>r.text()).then(t=>{var m=t.match(/APP_BUILD="(\d+)"/);if(m&&m[1]!==window.APP_BUILD&&+m[1]>+window.APP_BUILD){var k="cc_rl",n=+sessionStorage.getItem(k)||0;if(n>=2)return;sessionStorage.setItem(k,n+1);var u=new URL(location.href);u.searchParams.set("_b",m[1]);location.replace(u.toString())}}).catch(function(){})}catch(e){}})();
 </script>
 <script>
@@ -2241,7 +2241,7 @@ const PREP_REQ=PREP_ITEMS[0].l.length;
 async function phLoad(){const d=await idbGet('rep_ph');PH=d&&typeof d==='object'&&!Array.isArray(d)?d:{};renderPrep();renderRet();renderExp();renderPlan()}
 async function phSave(){await idbSet('rep_ph',PH)}
 async function phClear(pre){Object.keys(PH).forEach(k=>{if(k.indexOf(pre)===0)delete PH[k]});await phSave()}
-function camBtn(key){return '<span class="ph-c">'+(PH[key]?'<img class="ph-t" data-pdel="'+key+'" src="'+PH[key]+'" alt="รูป">':'')+'<label class="ph-b" aria-label="ถ่ายรูป">📷<input type="file" accept="image/*" capture="environment" data-pph="'+key+'" hidden></label></span>'}
+function camBtn(key){return '<span class="ph-c">'+(PH[key]?'<img class="ph-t" data-pdel="'+key+'" src="'+PH[key]+'" alt="รูป">':'')+'<label class="ph-b" aria-label="ถ่ายรูป">📷<input type="file" accept="image/*" capture="environment" data-pph="'+key+'" hidden></label><label class="ph-b" aria-label="เลือกรูปจากคลัง">🖼️<input type="file" accept="image/*" data-pph="'+key+'" hidden></label></span>'}
 function bindPh(c,after){
   c.querySelectorAll('[data-pph]').forEach(f=>f.onchange=async()=>{const file=f.files&&f.files[0];if(!file)return;showToast('กำลังบันทึกรูป…');
     const d=await compressImg(file);if(d){PH[f.dataset.pph]=d;await phSave()}else showToast('อ่านรูปไม่ได้ ลองใหม่');after()});
