@@ -744,7 +744,7 @@ html.has-bg #gate{background:linear-gradient(rgba(8,3,1,var(--app-dim,0)),rgba(8
 <div id="pane-menu" style="display:none"></div>
 <div id="pane-hist" style="display:none">
     <div style="display:flex;gap:8px;margin-bottom:12px">
-  <button onclick="syncCloud(true);liveTick(true)" style="flex:1;padding:9px;background:#144273;color:#fff;border:1px solid #DFAF7C;border-radius:8px;font-size:12px;font-weight:600;cursor:pointer;font-family:inherit">🔄 ซิงค์</button>
+  <button onclick="try{syncCloud(true)}catch(e){showToast('ซิงค์ผิดพลาด: '+e.message)}try{liveTick(true)}catch(e){}" style="flex:1;padding:9px;background:#144273;color:#fff;border:1px solid #DFAF7C;border-radius:8px;font-size:12px;font-weight:600;cursor:pointer;font-family:inherit">🔄 ซิงค์</button>
   <button onclick="exportHist()" style="flex:1;padding:9px;background:#1A1A1A;color:#C9A84C;border:1px solid #C9A84C;border-radius:8px;font-size:12px;font-weight:600;cursor:pointer;font-family:inherit">📤 Export ประวัติ</button>
   <button onclick="autoBackup()" style="flex:1;padding:9px;background:#004A22;color:#DFAF7C;border:1px solid #DFAF7C;border-radius:8px;font-size:12px;font-weight:600;cursor:pointer;font-family:inherit">💾 Backup ตอนนี้</button>
   <label style="flex:1;padding:9px;background:#fff;color:#1A1A1A;border:1px solid #ddd;border-radius:8px;font-size:12px;font-weight:600;cursor:pointer;text-align:center;display:block">
@@ -1089,8 +1089,9 @@ async function sbList(){const r=await fetch(SB_URL+'/rest/v1/audits?select=id,up
 async function sbGet(id){const r=await fetch(SB_URL+'/rest/v1/audits?select=data&id=eq.'+id,{headers:sbH()});if(!r.ok)throw new Error('get '+r.status);const j=await r.json();return j[0]?j[0].data:null}
 async function sbPut(rec){const r=await fetch(SB_URL+'/rest/v1/audits?on_conflict=id',{method:'POST',headers:sbH({Prefer:'resolution=merge-duplicates,return=minimal'}),body:JSON.stringify({id:rec.id,branch:rec.branch||'',audit_date:rec.date||'',pct:rec.pct||0,data:rec,updated_at:recISO(rec)})});if(!r.ok)throw new Error('save '+r.status)}
 async function syncCloud(manual){
-  if(!AUTH.user)return;
-  if(syncing){syncAgain=true;return}
+  if(!AUTH.user){if(manual)showToast('ยังไม่ได้ล็อกอิน');return}
+  if(syncing){syncAgain=true;if(manual)showToast('☁️ กำลังซิงค์อยู่ รอสักครู่…');return}
+  if(manual)showToast('☁️ กำลังซิงค์…');
   syncing=true;cloudBadge('☁️ กำลังซิงค์…');
   try{
     const rows=await sbList();
