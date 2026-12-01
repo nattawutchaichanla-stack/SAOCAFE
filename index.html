@@ -758,7 +758,7 @@ html.has-bg #gate{background:linear-gradient(rgba(8,3,1,var(--app-dim,0)),rgba(8
 
 <script>
 /* auto-update: ตรวจเวอร์ชันใหม่ทุกครั้งที่เปิด ใช้ลิงก์เดิมได้ */
-window.APP_BUILD="1796117850";
+window.APP_BUILD="1796117999";
 (function(){try{if(!navigator.onLine)return;fetch(location.pathname+"?_="+Date.now(),{cache:"no-store"}).then(r=>r.text()).then(t=>{var m=t.match(/APP_BUILD="(\d+)"/);if(m&&m[1]!==window.APP_BUILD&&+m[1]>+window.APP_BUILD){var k="cc_rl",n=+sessionStorage.getItem(k)||0;if(n>=2)return;sessionStorage.setItem(k,n+1);var u=new URL(location.href);u.searchParams.set("_b",m[1]);location.replace(u.toString())}}).catch(function(){})}catch(e){}})();
 </script>
 <script>
@@ -1087,6 +1087,7 @@ function recISO(r){return r.ua||new Date(r.id).toISOString()}
 function cloudBadge(t,c){const b=document.getElementById('cloud-badge');if(b){b.textContent=t;b.style.color=c||'#DFAF7C'}}
 async function sbList(){const r=await fetch(SB_URL+'/rest/v1/audits?select=id,updated_at,del:data->>deleted&order=id.desc&limit=2000',{headers:sbH()});if(!r.ok)throw new Error('list '+r.status);return r.json()}
 async function sbGet(id){const r=await fetch(SB_URL+'/rest/v1/audits?select=data&id=eq.'+id,{headers:sbH()});if(!r.ok)throw new Error('get '+r.status);const j=await r.json();return j[0]?j[0].data:null}
+async function sbPutSafe(rec){try{await sbPut(rec)}catch(e){if(rec.deleted)throw e;const c=stripRec(rec);if(c===rec)throw e;window._upWarn='รูปใหญ่เกินส่งไม่ได้ ส่งเฉพาะข้อความ';await sbPut(c)}}
 async function sbPut(rec){const r=await fetch(SB_URL+'/rest/v1/audits?on_conflict=id',{method:'POST',headers:sbH({Prefer:'resolution=merge-duplicates,return=minimal'}),body:JSON.stringify({id:rec.id,branch:rec.branch||'',audit_date:rec.date||'',pct:rec.pct||0,data:rec,updated_at:recISO(rec)})});if(!r.ok)throw new Error('save '+r.status)}
 async function syncCloud(manual){
   if(!AUTH.user){if(manual)showToast('ยังไม่ได้ล็อกอิน');return}
@@ -1097,14 +1098,15 @@ async function syncCloud(manual){
     const rows=await sbList();
     const cloud=new Map(rows.map(x=>[Number(x.id),{t:Date.parse(x.updated_at),del:x.del==='true'}]));
     const sRow=cloud.get(1);cloud.delete(1);cloud.delete(2);
+    window._upErr=null;window._upWarn=null;
     const P=pend();
     for(const id of Object.keys(P)){
       const nid=Number(id);
       try{
         if(P[id]==='d'){const ua=new Date().toISOString();await sbPut({id:nid,deleted:true,ua});cloud.set(nid,{t:Date.parse(ua),del:true})}
-        else{const r=history.find(x=>x.id===nid);if(r&&!r._noimg){await sbPut(r);cloud.set(nid,{t:Date.parse(recISO(r)),del:false})}}
+        else{const r=history.find(x=>x.id===nid);if(r){await sbPutSafe(r);cloud.set(nid,{t:Date.parse(recISO(r)),del:false})}}
         delete P[id];
-      }catch(e){}
+      }catch(e){window._upErr=(e&&e.message)||'error'}
     }
     setPend(P);
     for(const [id,c] of cloud){
@@ -1114,9 +1116,9 @@ async function syncCloud(manual){
       if(i<0){const d=await sbGet(id);if(d&&!d.deleted){history.push(d);fullLoaded.add(id)}continue}
       const lt=Date.parse(recISO(history[i]));
       if(c.t>lt+1000||(history[i]._noimg&&!fullLoaded.has(id))){const d=await sbGet(id);if(d&&!d.deleted)history[i]=d;fullLoaded.add(id)}
-      else if(lt>c.t+1000&&!history[i]._noimg){await sbPut(history[i])}
+      else if(lt>c.t+1000&&!history[i]._noimg){await sbPutSafe(history[i])}
     }
-    for(const r of history.slice()){if(!cloud.has(r.id)&&!P[r.id]&&!r._noimg){await sbPut(r)}}
+    for(const r of history.slice()){if(!cloud.has(r.id)&&!P[r.id]){try{await sbPutSafe(r)}catch(e){window._upErr=(e&&e.message)||'error'}}}
     try{await syncSettings(sRow)}catch(e){}
     history.sort((a,b)=>b.id-a.id);
     saveHist();
@@ -1124,7 +1126,7 @@ async function syncCloud(manual){
     try{renderHist()}catch(e){}
     const left=Object.keys(pend()).length;
     cloudBadge(left?'⚠️ รอซิงค์ '+left+' รายการ':'☁️ ซิงค์แล้ว '+history.length+' รายการ',left?'#ffd27a':'#8fe3a8');
-    if(manual)showToast('☁️ ซิงค์เรียบร้อย · ส่วนกลางมี '+[...cloud.values()].filter(c=>!c.del).length+' รายการ · เครื่องนี้ '+history.length+' รายการ');
+    if(manual&&left&&window._upErr)showToast('⚠️ ส่งขึ้นส่วนกลางไม่สำเร็จ '+left+' รายการ ('+window._upErr+')');else if(manual&&window._upWarn){showToast('⚠️ '+window._upWarn);window._upWarn=null}else if(manual)showToast('☁️ ซิงค์เรียบร้อย · ส่วนกลางมี '+[...cloud.values()].filter(c=>!c.del).length+' รายการ · เครื่องนี้ '+history.length+' รายการ');
   }catch(e){
     const left=Object.keys(pend()).length;
     cloudBadge(left?'⚠️ ออฟไลน์ (รอซิงค์ '+left+')':'⚠️ ออฟไลน์','#ff9a9a');
