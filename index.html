@@ -2612,6 +2612,7 @@ function syncAud(){const l=audList();document.querySelectorAll('#aud-chips butto
     if(k==='prep'){return {c:mo(L.c,R.c,ln),sent:ln?(L.sent||R.sent||null):(R.sent||L.sent||null),by:(ln?L.by:R.by)||L.by||R.by||'',n:Math.max(L.n||0,R.n||0)}}
     return {d:mo(L.d,R.d,ln),s:mo(L.s,R.s,ln)}}
   const J=JSON.stringify;
+  function liveBadge(t,c){let b=document.getElementById('live-badge');if(!b){const cb=document.getElementById('cloud-badge');if(!cb||!cb.parentNode)return;b=document.createElement('div');b.id='live-badge';b.style.cssText='font-size:11px;margin-top:2px';cb.parentNode.insertBefore(b,cb.nextSibling)}b.textContent=t;b.style.color=c}
   function put(k,v){if(v==null||(k!=='draft'&&!v))ORM.call(localStorage,'cc_'+k);else ORIG.call(localStorage,'cc_'+k,J(v))}
   async function tick(){
     if(busy||!AUTH.user||!navigator.onLine)return;busy=true;
@@ -2629,6 +2630,7 @@ function syncAud(){const l=audList();document.querySelectorAll('#aud-chips butto
         out[k]={ep:nep,ua:nua,v:nv==null?null:nv,by:(ap?rs.by:AUTH.user.name)||''};
       }
       setMeta(m);
+      liveBadge('👥 แชร์สดกับทีม: ทำงาน','#8fe3a8');
       if(push){const rec={live:{secs:out,at:new Date().toISOString()}};
         const pr=await fetch(SB_URL+'/rest/v1/audits?on_conflict=id',{method:'POST',headers:sbH({Prefer:'resolution=merge-duplicates,return=minimal'}),body:JSON.stringify({id:2,branch:'',audit_date:'',pct:0,data:Object.assign({deleted:true},rec),updated_at:new Date().toISOString()})});
         if(!pr.ok)throw new Error('live save '+pr.status)}
@@ -2638,7 +2640,7 @@ function syncAud(){const l=audList();document.querySelectorAll('#aud-chips butto
         try{if(rer.prep)renderPrep()}catch(e){}
         try{if(rer.plan)renderPlan()}catch(e){}
         if(who)showToast('👥 อัปเดตจาก '+who)}
-    }catch(e){}
+    }catch(e){liveBadge('👥 แชร์สด: ผิดพลาด ('+(e&&e.message||'เน็ต')+')','#ff9a9a')}
     busy=false}
   window.liveTick=tick;
   setInterval(()=>{if(!document.hidden)tick()},8000);
