@@ -428,6 +428,7 @@ body:not(.authed) .container,body:not(.authed) .tab-bar,body:not(.authed) #btn-s
 .gate-logo{height:70px;background:transparent;border-radius:0;padding:0;margin-bottom:16px;object-fit:contain;filter:brightness(0) invert(1)!important}
 .gate-h{font-size:19px;font-weight:700;margin-bottom:4px}
 .gate-sub{font-size:13px;color:#a58f80;margin-bottom:16px;line-height:1.6}
+.gate-rem{display:flex;align-items:center;gap:8px;justify-content:center;font-size:12px;opacity:.85;margin:6px 0}.gate-rem input{width:18px;height:18px;accent-color:#E8742A}
 .gate-who{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-bottom:14px}
 .gate-chip{min-height:44px;padding:0 16px;border-radius:999px;border:1px solid rgba(255,255,255,.16);background:rgba(255,255,255,.06);color:#e8d9cc;font:600 14px inherit;font-family:inherit;cursor:pointer}
 .gate-chip.on{background:linear-gradient(180deg,#ff8a3d,#e8540c);color:#fff;border-color:rgba(255,255,255,.3);box-shadow:0 6px 18px rgba(255,106,30,.4)}
@@ -2460,9 +2461,11 @@ const $g=id=>document.getElementById(id);
 function isAdmin(){return !!(AUTH.user&&AUTH.user.role==='admin')}
 function canTick(si){const u=AUTH.user;if(!u)return false;if(u.role==='admin')return true;return ownerOf(SECTIONS[si].title)===u.key}
 function pinOk(p){return /^[0-9]{4,6}$/.test(p||'')}
+function remOn(){try{return localStorage.getItem('cc_rem')!=='0'}catch(e){return true}}
+function isRem(k){return k!==ADMIN_KEY&&remOn()}
 function sessionOK(s){const O=getOwners();return !!(s&&s.exp>Date.now()&&((s.key===ADMIN_KEY&&O.pins[ADMIN_KEY])||(O.members.includes(s.key)&&O.pins[s.key])))}
 function setUser(key){AUTH.user={key,name:key===ADMIN_KEY?'ผู้ดูแลระบบ':key,role:key===ADMIN_KEY?'admin':'member'};
-  try{localStorage.setItem('cc_session',JSON.stringify({key,exp:Date.now()+12*3600*1000}))}catch(e){}}
+  try{localStorage.setItem('cc_session',JSON.stringify({key,exp:Date.now()+(isRem(key)?30*24:12)*3600*1000}))}catch(e){}}
 async function authSetupAdmin(pin){
   const O=getOwners();if(O.pins[ADMIN_KEY])return {ok:false,msg:'มีรหัสผู้ดูแลระบบอยู่แล้ว'};
   if(!pinOk(pin))return {ok:false,msg:'รหัสต้องเป็นตัวเลข 4–6 หลัก'};
@@ -2485,7 +2488,7 @@ function authLogin(key,pin){
 function logout(){AUTH.user=null;try{localStorage.removeItem('cc_session')}catch(e){}
   document.body.classList.remove('authed','role-member');clearTimeout(window._idleT);startAuth()}
 let _idleT;
-function startIdle(){const reset=()=>{clearTimeout(window._idleT);window._idleT=setTimeout(()=>{if(AUTH.user){showToast('หมดเวลา — ออกจากระบบอัตโนมัติ');logout()}},15*60*1000)};
+function startIdle(){const reset=()=>{clearTimeout(window._idleT);window._idleT=setTimeout(()=>{if(AUTH.user&&!isRem(AUTH.user.key)){showToast('หมดเวลา — ออกจากระบบอัตโนมัติ');logout()}},15*60*1000)};
   if(!window._idleBound){['pointerdown','keydown','scroll','touchstart'].forEach(ev=>document.addEventListener(ev,()=>{if(AUTH.user)reset()},{passive:true}));window._idleBound=true}
   reset()}
 function applyPerms(){
@@ -2526,14 +2529,14 @@ function renderGate(mode){
   if(mode==='loading')inner='<div class="gate-sub">กำลังตรวจสอบ…</div>';
   else if(mode==='offline')inner='<div class="gate-h">เชื่อมต่อส่วนกลางไม่ได้</div><div class="gate-sub">'+gateWhy()+'</div><button class="gate-btn" id="g-retry" type="button">ลองอีกครั้ง</button>';
   else if(mode==='setup')inner='<div class="gate-h">ตั้งรหัส PIN ผู้ดูแลระบบ</div><div class="gate-sub">สำหรับเจ้าของระบบ · ตัวเลข 4–6 หลัก</div><input id="g-pin" class="gate-pin" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="6" placeholder="••••" autocomplete="new-password"><input id="g-pin2" class="gate-pin" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="6" placeholder="ยืนยันรหัสอีกครั้ง" autocomplete="new-password"><div id="g-err" class="gate-err"></div><button class="gate-btn" id="g-ok" type="button">ตั้งรหัสและเข้าสู่ระบบ</button>';
-  else inner='<div class="gate-h">เข้าสู่ระบบ</div><div class="gate-sub">เลือกชื่อของคุณแล้วใส่รหัส PIN</div><div class="gate-who">'+people.map(p=>'<button type="button" class="gate-chip'+(p.k===sel?' on':'')+'" data-k="'+escH(p.k)+'">'+(p.k===ADMIN_KEY?'🔑 ':'👤 ')+escH(p.l)+'</button>').join('')+'</div><input id="g-pin" class="gate-pin" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="6" placeholder="••••" autocomplete="current-password"><div id="g-err" class="gate-err"></div><button class="gate-btn" id="g-ok" type="button">เข้าสู่ระบบ</button>';
+  else inner='<div class="gate-h">เข้าสู่ระบบ</div><div class="gate-sub">เลือกชื่อของคุณแล้วใส่รหัส PIN</div><div class="gate-who">'+people.map(p=>'<button type="button" class="gate-chip'+(p.k===sel?' on':'')+'" data-k="'+escH(p.k)+'">'+(p.k===ADMIN_KEY?'🔑 ':'👤 ')+escH(p.l)+'</button>').join('')+'</div><input id="g-pin" class="gate-pin" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="6" placeholder="••••" autocomplete="current-password"><div id="g-err" class="gate-err"></div><label class="gate-rem"><input type="checkbox" id="g-rem"'+(remOn()?' checked':'')+'> จำฉันไว้ในเครื่องนี้ (30 วัน ไม่ต้องใส่ PIN ใหม่)</label><button class="gate-btn" id="g-ok" type="button">เข้าสู่ระบบ</button>';
   g.innerHTML='<div class="gate-box">'+(logo?'<img class="gate-logo" src="'+logo+'" alt="SAO CAFE">':'')+inner+'</div>';
   const err=m=>{const e=$g('g-err');if(e)e.textContent=m||''};
   const rt=$g('g-retry');if(rt)rt.onclick=startAuth;
   g.querySelectorAll('.gate-chip').forEach(b=>b.onclick=()=>{sel=b.dataset.k;g.querySelectorAll('.gate-chip').forEach(x=>x.classList.toggle('on',x===b));err('');const p=$g('g-pin');if(p){p.value='';p.focus()}});
   const ok=$g('g-ok'),pin=$g('g-pin');
   if(ok&&mode==='setup'){const go=async()=>{const a=pin.value,b=$g('g-pin2').value;if(!pinOk(a))return err('รหัสต้องเป็นตัวเลข 4–6 หลัก');if(a!==b)return err('รหัสสองช่องไม่ตรงกัน');const r=await authSetupAdmin(a);if(!r.ok)err(r.msg)};ok.onclick=go;$g('g-pin2').addEventListener('keydown',e=>{if(e.key==='Enter')go()})}
-  else if(ok){const go=()=>{const r=authLogin(sel,pin.value);if(!r.ok){err(r.msg);pin.value='';pin.focus()}};ok.onclick=go;pin.addEventListener('keydown',e=>{if(e.key==='Enter')go()});setTimeout(()=>pin.focus(),50)}
+  else if(ok){const go=()=>{const rm=$g('g-rem');try{localStorage.setItem('cc_rem',rm&&rm.checked?'1':'0')}catch(e){}const r=authLogin(sel,pin.value);if(!r.ok){err(r.msg);pin.value='';pin.focus()}};ok.onclick=go;pin.addEventListener('keydown',e=>{if(e.key==='Enter')go()});setTimeout(()=>pin.focus(),50)}
 }
 async function startAuth(){
   const sess=lsGet('cc_session','null');
