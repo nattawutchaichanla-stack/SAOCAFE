@@ -1124,7 +1124,7 @@ async function syncCloud(manual){
     try{renderHist()}catch(e){}
     const left=Object.keys(pend()).length;
     cloudBadge(left?'⚠️ รอซิงค์ '+left+' รายการ':'☁️ ซิงค์แล้ว '+history.length+' รายการ',left?'#ffd27a':'#8fe3a8');
-    if(manual)showToast('☁️ ซิงค์เรียบร้อย '+history.length+' รายการ');
+    if(manual)showToast('☁️ ซิงค์เรียบร้อย · ส่วนกลางมี '+[...cloud.values()].filter(c=>!c.del).length+' รายการ · เครื่องนี้ '+history.length+' รายการ');
   }catch(e){
     const left=Object.keys(pend()).length;
     cloudBadge(left?'⚠️ ออฟไลน์ (รอซิงค์ '+left+')':'⚠️ ออฟไลน์','#ff9a9a');
