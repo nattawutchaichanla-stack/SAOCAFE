@@ -758,7 +758,7 @@ html.has-bg #gate{background:linear-gradient(rgba(8,3,1,var(--app-dim,0)),rgba(8
 
 <script>
 /* auto-update: ตรวจเวอร์ชันใหม่ทุกครั้งที่เปิด ใช้ลิงก์เดิมได้ */
-window.APP_BUILD="1796134865";
+window.APP_BUILD="1796184135";
 (function(){try{if(!navigator.onLine)return;fetch(location.pathname+"?_="+Date.now(),{cache:"no-store"}).then(r=>r.text()).then(t=>{var m=t.match(/APP_BUILD="(\d+)"/);if(m&&m[1]!==window.APP_BUILD&&+m[1]>+window.APP_BUILD){var k="cc_rl",n=+sessionStorage.getItem(k)||0;if(n>=2)return;sessionStorage.setItem(k,n+1);var u=new URL(location.href);u.searchParams.set("_b",m[1]);location.replace(u.toString())}}).catch(function(){})}catch(e){}})();
 </script>
 <script>
@@ -1121,7 +1121,7 @@ async function syncCloud(manual){
     const rows=await sbList();
     const cloud=new Map(rows.map(x=>[Number(x.id),{t:Date.parse(x.updated_at),del:x.del==='true',pk:x.pk,nm:x.nm}]));
     const sRow=cloud.get(1);cloud.delete(1);cloud.delete(2);
-    window._upErr=null;window._upWarn=null;
+    window._upErr=null;window._upWarn=null;window._phUp=0;
     const P=pend();
     for(const id of Object.keys(P)){
       const nid=Number(id);
@@ -1137,7 +1137,7 @@ async function syncCloud(manual){
       const i=history.findIndex(x=>x.id===id);
       if(c.del){if(i>=0)history.splice(i,1);continue}
       if(i<0){const d=await sbGetFull(id);if(d&&!d.deleted){history.push(d);fullLoaded.add(id)}continue}
-      if(!history[i]._noimg&&c.nm==='true'&&hasImgs(history[i])){try{await sbPutSafe(history[i])}catch(e){window._upErr=(e&&e.message)||'error'}continue}
+      if(!history[i]._noimg&&c.nm==='true'&&hasImgs(history[i])){try{await sbPutSafe(history[i]);window._phUp=(window._phUp||0)+1}catch(e){window._upErr=(e&&e.message)||'error'}continue}
       const lt=Date.parse(recISO(history[i]));
       if(c.t>lt+1000||(history[i]._noimg&&c.nm!=='true'&&!fullLoaded.has(id))){const d=await sbGetFull(id);if(d&&!d.deleted)history[i]=d;fullLoaded.add(id)}
       else if(lt>c.t+1000&&!history[i]._noimg){await sbPutSafe(history[i])}
@@ -1150,7 +1150,7 @@ async function syncCloud(manual){
     try{renderHist()}catch(e){}
     const left=Object.keys(pend()).length;
     cloudBadge(left?'⚠️ รอซิงค์ '+left+' รายการ':'☁️ ซิงค์แล้ว '+history.length+' รายการ',left?'#ffd27a':'#8fe3a8');
-    if(manual&&left&&window._upErr)showToast('⚠️ ส่งขึ้นส่วนกลางไม่สำเร็จ '+left+' รายการ ('+window._upErr+')');else if(manual&&window._upWarn){showToast('⚠️ '+window._upWarn);window._upWarn=null}else if(manual)showToast('☁️ ซิงค์เรียบร้อย · ส่วนกลางมี '+[...cloud.values()].filter(c=>!c.del).length+' รายการ · เครื่องนี้ '+history.length+' รายการ');
+    if(manual&&left&&window._upErr)showToast('⚠️ ส่งขึ้นส่วนกลางไม่สำเร็จ '+left+' รายการ ('+window._upErr+')');else if(manual&&window._upWarn){showToast('⚠️ '+window._upWarn);window._upWarn=null}else if(manual){const nm=history.filter(r=>r._noimg).length,cn=[...cloud.values()].filter(c=>!c.del&&c.nm==='true').length;showToast('☁️ ซิงค์เรียบร้อย · ส่วนกลางมี '+[...cloud.values()].filter(c=>!c.del).length+' รายการ · เครื่องนี้ '+history.length+' รายการ'+(window._phUp?' · ส่งรูปขึ้น '+window._phUp+' ใบ':'')+(cn?' · ⚠️ ส่วนกลางยังไม่มีรูป '+cn+' ใบ (รอเครื่องที่ทำใบนั้นกดซิงค์)':'')+(nm?' · เครื่องนี้รูปยังไม่ครบ '+nm+' ใบ':''))}
   }catch(e){
     const left=Object.keys(pend()).length;
     cloudBadge(left?'⚠️ ออฟไลน์ (รอซิงค์ '+left+')':'⚠️ ออฟไลน์','#ff9a9a');
