@@ -2,19 +2,5 @@
  "v": 1,
  "updatedAt": "2026-11-05T10:37:45.124Z",
  "menu": {},
- "packages": {},
- "bg": {
-  "hero": {
-   "img": "c24d07bee2d1d4743385fc1893229f1c",
-   "dim": 0.44
-  }
- },
- "images": {
-  "ing.doisao": "e73c521cd39a433c83641f9e174b578d",
-  "ing.arabica": "8a64f880b12ba01b036d6a0046607d97",
-  "ing.vanilla": "2a4b9ed1346ec69bad39dc7de16a775d",
-  "ing.colombia": "6d57f8ac81ff4902e5f6434dbc4cd77d",
-  "ing.chamod": "ff642e7abf750204ce318f8067a23fc5",
-  "ing.thaitea": "c5478e180f0c8e7b44e3b310e8268d66"
- }
+ "packages": {}
 }
